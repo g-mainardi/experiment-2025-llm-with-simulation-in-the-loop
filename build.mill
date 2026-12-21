@@ -74,6 +74,7 @@ object simulation_agent extends Common {
 
 object exp extends Common {
   def moduleDeps = Seq(simulation_agent)
+  def mvnDeps = Seq(mvn"io.github.pityka::nspl-awt:0.19.0")
   def mainClass = Some("it.unibo.llm.exp.Matrix")
 
   def matrix(

@@ -65,7 +65,7 @@ Run a feedback comparison with `./mill exp.matrix`. It loads `.env` and runs all
 ./mill exp.matrix runs/control -k 1 --jobs 2 --tasks circle-control --cells base-none,base-full
 ```
 
-The default directory is `runs/matrix-YYYYMMDD`. Rerun the same command to resume. The matrix evaluates each completed record, writes `summary.csv` and creates a `README.md` with the design, results and costs. It preserves an existing README. To regenerate just the CSV from evaluated records, run `./mill exp.summary runs/control`. See [Experiments](docs/experiments/README.md) for the publication workflow.
+The default directory is `runs/matrix-YYYYMMDD`. Rerun the same command to resume. The matrix evaluates each completed record, writes `summary.csv` and its plots, and creates a `README.md` with the design, results and costs. It preserves an existing README. To regenerate just the CSV and the plots from evaluated records, run `./mill exp.summary runs/control`. See [Experiments](docs/experiments/README.md) for the publication workflow.
 
 See [Experiment internals](docs/experiment.md) for the simulation pipeline and implementation details.
 

@@ -28,6 +28,7 @@ class SummaryTest {
         s"$task,bare-none,1,1,1,0,1,0,1,2,0,0,10,3,2,10,3,2.5,,"
       )
     )
+    assert(List("success.png", "cost.png").forall(name => Files.size(dir.resolve(name)) > 0))
     def report() = Report.write(dir, dir.toString, 1, 1, List("circle-control"), List("bare-none"), rows)
     report()
     val readme  = dir.resolve("README.md")
@@ -86,6 +87,7 @@ class SummaryTest {
     assert(!content.contains("dirty worktree"))
     assert(content.contains("| all | base-none | 1/3 | 33.3% |"))
     assert(content.contains("| all | base-full | 2/2 | 100.0% |"))
+    assert(content.contains("](success.png)") && content.contains("](cost.png)"))
     assert(!content.contains("\n\n\n"))
 
     val cleanDir = folder.newFolder().toPath
@@ -98,6 +100,13 @@ class SummaryTest {
     val cleanContent = Files.readString(cleanDir.resolve("README.md"))
     assert(!cleanContent.contains("multiple commits") && !cleanContent.contains("dirty worktree"))
     assert(!cleanContent.contains("\n\n\n"))
+  }
+
+  @Test def noRecordsNoPlots(): Unit = {
+    val dir = folder.newFolder().toPath
+    assert(Summary.write(dir).isEmpty)
+    assert(Files.readString(dir.resolve("summary.csv")).linesIterator.size == 1)
+    assert(!Files.exists(dir.resolve("success.png")) && !Files.exists(dir.resolve("cost.png")))
   }
 
 }

@@ -18,7 +18,7 @@ docker compose up                         # server via server.Dockerfile
 ./mill simulation_agent.run gemini-3.5-flash-lite circle-control [--pieces=a,b] [--condition=full] [--max-round-trips=20]   # Scala agent; server must already be running
 ./mill mcp_server.runMain it.unibo.llm.mcp.server.Evaluate "$PWD/runs" [--force] [--threads=n]   # judge the final programs of the run records
 ./mill exp.matrix runs/control -k 1 --jobs 2 --tasks circle-control --cells base-none,base-full
-./mill exp.summary runs/control            # regenerate the CSV from evaluated records
+./mill exp.summary runs/control            # regenerate the CSV and plots from evaluated records
 ```
 
 - Model name starting with `gemini` uses Google AI (needs `GOOGLE_API_KEY`, kept in `.env`); anything else goes to Ollama at `localhost:11434`. For `simulation_agent.run`, run `set -a; . ./.env; set +a` first, or Gemini answers "Permission denied on the service".
@@ -116,8 +116,8 @@ Fields of `evaluation`:
 - Each attempt writes under `pending/` and moves its completed record to `<cell>--<task>--rNN.json`. Terminal output and debug logs go under `logs/`. Rerunning the command skips completed filenames.
 - **Errors**: a run that ends in `error` (infrastructure, not the model) goes to `errors/`, out of `Evaluate`'s reach, and is run again in a second and third pass, which start only the runs still without a record.
 - During agent runs, `Evaluate` judges arriving records on four threads. The matrix stops that process before starting its final evaluation with the evaluator's default thread count.
-- `./mill exp.summary <dir>` regenerates `summary.csv` per task and cell (plus `all`): success from `evaluation.passed`, outcomes, mean round trips, requests, tool calls, tokens and time, totals, and for `base-none` the Olausson baseline `1 - (1 - p)^N`, N the mean requests of `base-full` on the same task. `durationSeconds` of parallel runs includes some contention on the server.
-- After the final evaluation the matrix also creates `README.md` if absent. It records the design, run and evaluation revisions, per-cell Wilson intervals and the costs of matrix, error and pilot records. Complete the question, cell comparisons, data notes and follow-up analyses by hand.
+- `./mill exp.summary <dir>` regenerates `summary.csv` per task and cell (plus `all`): success from `evaluation.passed`, outcomes, mean round trips, requests, tool calls, tokens and time, totals, and for `base-none` the Olausson baseline `1 - (1 - p)^N`, N the mean requests of `base-full` on the same task. `durationSeconds` of parallel runs includes some contention on the server. It also draws `success.png`, the success rate per task and cell with its 95% Wilson interval, and `cost.png`, the mean model requests, input tokens and output tokens per run. A directory without records gets only the header of `summary.csv` and no plots.
+- After the final evaluation the matrix also creates `README.md` if absent. It records the design, run and evaluation revisions, per-cell Wilson intervals and the costs of matrix, error and pilot records, and links the two plots. Complete the question, cell comparisons, data notes and follow-up analyses by hand.
 
 ## Architecture
 

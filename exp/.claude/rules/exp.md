@@ -8,4 +8,4 @@ See [Feedback comparison](../../../docs/experiment.md#feedback-comparison) for s
 
 ## State
 
-`exp.matrix` selects tasks and cells, resumes completed runs, evaluates records and writes the experiment report. `exp.summary` rebuilds the CSV offline.
+`exp.matrix` selects tasks and cells, resumes completed runs, evaluates records and writes the experiment report. `exp.summary` rebuilds the CSV and the plots offline.

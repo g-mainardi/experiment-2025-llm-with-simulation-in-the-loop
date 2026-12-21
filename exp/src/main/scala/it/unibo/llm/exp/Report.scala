@@ -60,12 +60,7 @@ object Report {
           }
         )
         .distinct
-      val summaryRows =
-        if (rows.map(_.task).distinct.size > 1) {
-          val cellOrder = rows.map(_.cell).distinct
-          rows ++ cellOrder.map(c => Summary.Row("all", c, rows.filter(_.cell == c).flatMap(_.records)))
-        } else rows
-      val results = summaryRows.map { row =>
+      val results = Summary.withAll(rows).map { row =>
         val (lo, hi) = wilson(row.passed, row.n)
         s"| ${row.task} | ${row.cell} | ${row.passed}/${row.n} | ${percent(row.passed.toDouble / row.n)} | ${percent(lo)}–${percent(hi)} |"
       }
@@ -116,6 +111,8 @@ object Report {
            ~| --- | --- | ---: | ---: | ---: |
            ~${results.mkString("\n")}
            ~
+           ~![Passed runs per task and cell](success.png)
+           ~
            ~### Tests between cells
            ~
            ~## Cost
@@ -123,6 +120,8 @@ object Report {
            ~| Records | Runs | Model requests | Input tokens | Output tokens | Sum of run durations (s) |
            ~| --- | ---: | ---: | ---: | ---: | ---: |
            ~${costRows.mkString("\n")}
+           ~
+           ~![Model requests and tokens per run](cost.png)
            ~
            ~## Data notes
            ~

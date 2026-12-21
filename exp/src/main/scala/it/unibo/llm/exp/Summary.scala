@@ -101,6 +101,12 @@ object Summary {
 
   }
 
+  /** The rows followed by one `all` row per cell over every task, when there is more than one task. */
+  def withAll(rows: List[Row]): List[Row] =
+    if (rows.map(_.task).distinct.size > 1)
+      rows ++ rows.map(_.cell).distinct.map(c => Row("all", c, rows.filter(_.cell == c).flatMap(_.records)))
+    else rows
+
   def write(dir: Path): List[Row] = {
     val entries = read(dir, "*--*.json").map { case (path, record) =>
       require(record.hasNonNull("evaluation"), s"$path has no evaluation. Run Evaluate first.")
@@ -121,7 +127,9 @@ object Summary {
     print(csv)
     val errors = extraCost(dir.resolve("errors"))
     if (errors.runs > 0) println(s"${errors.runs} infrastructure failures used ${errors.requests} additional requests")
-    groups.sortBy(r => (r.task, ordered.indexOf(r.cell)))
+    val sorted = groups.sortBy(r => (r.task, ordered.indexOf(r.cell)))
+    if (sorted.nonEmpty) Plots.write(dir, sorted)
+    sorted
   }
 
   def main(args: Array[String]): Unit = {
