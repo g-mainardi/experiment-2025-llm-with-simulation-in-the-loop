@@ -95,8 +95,7 @@ object ScafiTestUtils {
   final case class Trace(
       positions: NodePosition.TimeStampedNodesPositions,
       failed: Boolean,
-      notes: List[String],
-      exportDir: Path
+      notes: List[String]
   )
 
   /** What `simulate_code` returns: whether it failed, the messages for the agent and the plot as base64 PNG. */
@@ -107,7 +106,7 @@ object ScafiTestUtils {
   ): (Boolean, List[String], Option[String]) =
     simulate(program, timeout, parameters) match {
       case Left(errors) => (true, errors, None)
-      case Right(trace) => (trace.failed, trace.notes, Some(plotNodePositions(trace.positions, trace.exportDir)))
+      case Right(trace) => (trace.failed, trace.notes, Some(plotNodePositions(trace.positions)))
     }
 
   /** Compiles `program` in a package of its own and simulates it with the scenario `parameters` and the YAML fragments
@@ -205,7 +204,7 @@ object ScafiTestUtils {
         s"Simulation stopped by the ${timeout.toSeconds} s timeout at time ${simulation.getTime.getCurrent}: " +
           "the plot shows the run up to there"
       )
-      Trace(positions, simulation.getError.isSome, errors ++ stopped, exportDir)
+      Trace(positions, simulation.getError.isSome, errors ++ stopped)
     } finally {
       ResourceLoader.getClassLoader.asInstanceOf[URLClassLoader].close()
       ResourceLoader.setDefault()
@@ -320,7 +319,7 @@ object ScafiTestUtils {
     }.toMap
   }
 
-  private def plotNodePositions(positions: NodePosition.TimeStampedNodesPositions, outputFile: Path): String = {
+  private def plotNodePositions(positions: NodePosition.TimeStampedNodesPositions): String = {
     import org.nspl._
     import org.nspl.awtrenderer._
     val plots = positions.toSeq.sortBy(_._1).map { case (time, nodePosition) =>
@@ -336,9 +335,7 @@ object ScafiTestUtils {
           .ylim(Some((minY - 0.5d) -> (maxY + 0.5d)))
       )
     }
-    val plot     = sequence(plots, TableLayout(math.ceil(math.sqrt(plots.size)).toInt))
-    val plotFile = outputFile.resolve("node_positions.png").toFile
-    pngToFile(plotFile, plot.build, width = 1000)
+    val plot      = sequence(plots, TableLayout(math.ceil(math.sqrt(plots.size)).toInt))
     val byteArray = renderToByteArray(plot.build, width = 1000)
     Base64.getEncoder.encodeToString(byteArray)
   }
