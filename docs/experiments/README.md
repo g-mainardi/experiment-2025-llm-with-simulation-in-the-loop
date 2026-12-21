@@ -4,7 +4,11 @@ Each experiment whose results the project reports has a folder here, `docs/exper
 
 ## Index
 
-One row per experiment: folder, question in one sentence, number of runs. None has been published yet.
+One row per experiment: folder, question in one sentence, number of runs.
+
+| Folder | Question | Runs |
+| --- | --- | ---: |
+| [`20261113-feedback-comparison`](20261113-feedback-comparison/README.md) | Does the feedback of compilation and simulation help Gemini Flash Lite fix a circle formation program with a bug? | 160 |
 
 ## Folder contents
 
