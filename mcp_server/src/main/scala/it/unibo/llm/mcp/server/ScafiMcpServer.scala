@@ -78,12 +78,13 @@ class ScafiMcpServer {
   private def handleSimulation(server: McpAsyncServerExchange, request: CallToolRequest): Mono[CallToolResult] = {
     val program = request.arguments().get("program").toString
     // Optional in the schema: clients don't have to send the default
-    val timeout    = Option(request.arguments().get("timeout")).getOrElse(60).toString
-    val parameters = Option(request.arguments().get("parameters"))
-      .fold(Map.empty[String, Any])(_.asInstanceOf[java.util.Map[String, Any]].asScala.toMap)
+    val timeout = Option(request.arguments().get("timeout")).getOrElse(60).toString
     Mono.just(catching(classOf[NumberFormatException]).opt(Duration(s"${timeout}s")) match {
-      case Some(duration) => simulationResult(program, duration, parameters)
       case None           => textResult(s"Invalid timeout format: $timeout", isError = true)
+      case Some(duration) =>
+        val parameters = Option(request.arguments().get("parameters"))
+          .fold(Map.empty[String, Any])(_.asInstanceOf[java.util.Map[String, Any]].asScala.toMap)
+        simulationResult(program, duration, parameters)
     })
   }
 

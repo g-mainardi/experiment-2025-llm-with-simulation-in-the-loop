@@ -125,15 +125,14 @@ object ScafiTestUtils {
       case (name, value: Number) => !variables.get(name).exists(isAllowed(_, value.doubleValue))
       case _                     => true
     }
-    val overrides = parameters.collect { case (name, value: Number) => name -> value.doubleValue }
-    // Same offsets as program, so the package matches still point at the right place in it
-    val blanked = blankCommentsAndStrings(program)
     for {
-      _ <- Either.cond(
-             invalid.isEmpty,
-             (),
-             List(s"Invalid parameters: ${invalid.mkString(", ")}. Scenario variables:\n$variablesDescription")
-           )
+      overrides <- Either.cond(
+                     invalid.isEmpty,
+                     parameters.collect { case (name, value: Number) => name -> value.doubleValue },
+                     List(s"Invalid parameters: ${invalid.mkString(", ")}. Scenario variables:\n$variablesDescription")
+                   )
+      // Same offsets as program, so the package matches still point at the right place in it
+      blanked    = blankCommentsAndStrings(program)
       className <-
         mainClassName(blanked)
           .toRight(List("Simulation error: Could not find class definition in the provided code:\n\n" + program))

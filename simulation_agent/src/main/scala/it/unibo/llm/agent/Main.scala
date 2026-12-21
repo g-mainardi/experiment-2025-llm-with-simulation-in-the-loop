@@ -70,15 +70,17 @@ object Main {
           .maxRetries(0) // RetryingChatModel retries instead
           .logRequestsAndResponses(logRequestsAndResponses)
           .build()
-      else
-        Some(0.0) -> OllamaChatModel
+      else {
+        val ollamaTemperature = 0.0
+        Some(ollamaTemperature) -> OllamaChatModel
           .builder()
-          .temperature(0.0)
+          .temperature(ollamaTemperature)
           .logRequests(logRequestsAndResponses)
           .logResponses(logRequestsAndResponses)
           .modelName(modelName)
           .baseUrl("http://localhost:11434")
           .build()
+      }
     // Ollama goes through RetryingChatModel too, which counts requests and tokens for the run record
     val model                      = new RetryingChatModel(chatModel)
     val task                       = new AgentTask(model, agentTask.fullPrompt(pieces, condition), condition, maxRoundTrips)
