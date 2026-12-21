@@ -16,13 +16,14 @@ import scala.util.Using
 
 object Matrix {
 
-  private case class Cell(name: String, condition: String, pieces: List[String])
+  private[exp] case class Cell(name: String, condition: String, pieces: List[String])
 
-  private def cell(name: String): Cell = name.split("-", 2).toList match {
+  private[exp] def cell(name: String): Cell = name.split("-", 2).toList match {
     case prompt :: condition :: Nil if Tasks.Conditions.contains(condition) =>
       val pieces = prompt match {
-        case "bare"                        => Nil
-        case "base" if condition == "full" =>
+        case "bare" => Nil
+        // The same pieces for both: the cells differ only in whether the model has compile_code
+        case "base" if Set("simulate", "full")(condition) =>
           List("goal", "procedure-full", "scala3", "parameters", "classpath", "api", "simulate-first", "stop")
         case "base" => List("goal", s"procedure-$condition", "scala3", "classpath", "api")
         case _      => throw IllegalArgumentException(s"Unknown prompt in cell $name (expected base or bare)")

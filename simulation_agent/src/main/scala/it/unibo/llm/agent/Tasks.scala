@@ -20,7 +20,7 @@ final case class Task(id: String, goal: String, startingProgram: Option[String],
     * without `simulate_code` the line only introduces the program, since the model can't run it.
     */
   def fullPrompt(pieces: List[String], condition: String): String = {
-    val line = if (condition == "full") "Run the simulation of this:" else "Here is the program:"
+    val line = if (Set("simulate", "full")(condition)) "Run the simulation of this:" else "Here is the program:"
     (pieces.map(name => Tasks.piece(if (name == Tasks.Goal) goal else name)) :::
       startingProgram.toList.map(program => s"$line\n$program")).mkString("\n\n")
   }
@@ -29,8 +29,8 @@ final case class Task(id: String, goal: String, startingProgram: Option[String],
 
 object Tasks {
 
-  /** Feedback the model gets: no tools, `compile_code` only, or `compile_code` and `simulate_code` with the plot. */
-  val Conditions: List[String] = List("none", "compile", "full")
+  /** Feedback the model gets: no tools, `compile_code` only, `simulate_code` only with the plot, or both tools. */
+  val Conditions: List[String] = List("none", "compile", "simulate", "full")
 
   /** The piece that stands for the task's goal, so the same pieces fit every task. */
   val Goal = "goal"

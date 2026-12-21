@@ -76,7 +76,11 @@ class AgentTask(model: ChatModel, prompt: String, condition: String, maxRoundTri
       .toolResultConverter(ImageToolResultConverter)
       .build()
     val tools = McpToolProvider.builder().mcpClients(mcpClient)
-    if (condition == "compile") tools.filterToolNames("compile_code")
+    condition match {
+      case "compile"  => tools.filterToolNames("compile_code")
+      case "simulate" => tools.filterToolNames("simulate_code")
+      case _          => ()
+    }
     try assistant(Some(tools.build())).chat(prompt)
     finally mcpClient.close()
   }

@@ -25,9 +25,9 @@ docker compose up                         # server via server.Dockerfile
 - Gemini runs use the most recent Flash Lite (`gemini-3.5-flash-lite` as of 2026-11; check the models list of the API for a newer one), never Flash or Pro: the experiment is whether the smallest model works.
 - Agent logs (logback, `simulation_agent/src/main/resources/logback.xml`): the terminal shows INFO, i.e. each tool call with its arguments, the tool result and the final answer; `/tmp/simulation_agent.log` (or `$AGENT_LOG`) gets everything at DEBUG, including the raw MCP and model HTTP traffic, and is overwritten at each run.
 - Agent tasks (`simulation_agent/.../Tasks.scala`): id, goal, starting program and target formation. `circle-control` starts from the correct `CircleFormation`, the `circle-bug-*` tasks from copies with one bug each and the same goal, which does not reveal the bug. Starting programs are `simulation_agent/src/main/resources/tasks/<id>.scala.txt` (the suffix keeps IDE and compiler from treating it as a source). An unknown task, piece or option prints an error with the usage.
-- The prompt is made of pieces, one paragraph each: the pieces named on the command line, in their order (`--pieces`, comma separated, e.g. `--pieces=goal,scala3,parameters,classpath,api,simulate-first,stop`; `goal` stands for the task's goal, e.g. `circle-goal`), then the line `Run the simulation of this:` (`Here is the program:` without `full`) and the starting program. The default is no pieces, i.e. the original prompt of the upstream repository, without goal or hints. Pieces are `simulation_agent/src/main/resources/prompts/<name>.txt`; a new piece is just a new file.
-- The goal says only what the formation must look like; how to check it is a procedure piece per condition (`procedure-full`, `procedure-compile`, `procedure-none`), and `parameters`, `simulate-first` and `stop` talk about `simulate_code`, so they fit only `full`. The full information base is `goal,procedure-full,scala3,parameters,classpath,api,simulate-first,stop` with `full`, `goal,procedure-<c>,scala3,classpath,api` otherwise.
-- `--condition` sets the feedback, i.e. the tools the model gets: `full` (default) `compile_code` and `simulate_code`, `compile` only `compile_code` (`McpToolProvider.filterToolNames`), `none` no tools and no MCP connection, so the model answers in one request.
+- The prompt is made of pieces, one paragraph each: the pieces named on the command line, in their order (`--pieces`, comma separated, e.g. `--pieces=goal,scala3,parameters,classpath,api,simulate-first,stop`; `goal` stands for the task's goal, e.g. `circle-goal`), then the line `Run the simulation of this:` (`Here is the program:` with `compile` and `none`) and the starting program. The default is no pieces, i.e. the original prompt of the upstream repository, without goal or hints. Pieces are `simulation_agent/src/main/resources/prompts/<name>.txt`; a new piece is just a new file.
+- The goal says only what the formation must look like; how to check it is a procedure piece (`procedure-full` with `simulate` and `full`, `procedure-compile`, `procedure-none`), and `parameters`, `simulate-first` and `stop` talk about `simulate_code`, so they fit only `simulate` and `full`. The full information base is `goal,procedure-full,scala3,parameters,classpath,api,simulate-first,stop` with `simulate` and `full`, whose prompts are identical, `goal,procedure-<c>,scala3,classpath,api` otherwise.
+- `--condition` sets the feedback, i.e. the tools the model gets: `full` (default) `compile_code` and `simulate_code`, `simulate` only `simulate_code` and `compile` only `compile_code` (`McpToolProvider.filterToolNames`), `none` no tools and no MCP connection, so the model answers in one request. With `simulate` the compilation errors still reach the model, because `simulate_code` compiles the program first: what it lacks is a tool that only answers that the program compiles.
 - Each run has a budget of `--max-round-trips` rounds of tool calls (default 20, i.e. at most 21 model requests without retries): a run that is still calling tools after that stops without a final answer. Failed compilations and simulations reach the model as tool errors, as do wrong tool arguments; any other tool failure (MCP server down) ends the run.
 
 ## Run records
@@ -40,7 +40,7 @@ Each run writes a flat JSON record to `runs/<yyyyMMdd-HHmmss>-<task>-<model>.jso
 - `task`: the task id.
 - `target`: the formation the task asks for: `{"shape": "circle", "radius": 0.6}`, or a slot shape `{"shape": "line", "spacing": 0.4}`, likewise `square` and `v`.
 - `pieces`: the prompt pieces, `[]` for the default.
-- `condition`: `none`, `compile` or `full`.
+- `condition`: `none`, `compile`, `simulate` or `full`.
 - `startedAt`: ISO-8601 with offset.
 - `commit`: the commit checked out in the worktree when the record is written (`git rev-parse HEAD`); null outside a git checkout, missing in older records.
 - `dirty`: whether the worktree had changes git doesn't ignore (`git status --porcelain`); null and missing like `commit`.
@@ -50,7 +50,7 @@ Each run writes a flat JSON record to `runs/<yyyyMMdd-HHmmss>-<task>-<model>.jso
 - `compileCalls`: the `compile_code` calls.
 - `compileFailures`: the `compile_code` calls whose tool returned an error.
 - `simulateCalls`: the `simulate_code` calls.
-- `simulateFailures`: the `simulate_code` calls whose tool returned an error.
+- `simulateFailures`: the `simulate_code` calls whose tool returned an error, compilation errors included.
 - `simulateParameters`: the `parameters` argument of each `simulate_code` call, null when absent: shows whether the agent changed the scenario instead of the program.
 - `finalProgram`: the `program` argument of the last `simulate_code`, or of the last `compile_code` if it never simulated, else null. With `none`, the last code block tagged `scala` or untagged in the answer that defines a class, else the last such block: the model often repeats the changed lines in a block after the full program.
 - `answer`: the final answer, null unless `answered`.
@@ -110,7 +110,7 @@ Fields of `evaluation`:
 
 `./mill exp.matrix [dir]` loads `.env` when present and runs the comparison on Flash Lite with `--max-round-trips=20`. It defaults to `runs/matrix-YYYYMMDD`. Start the MCP server separately for any condition that uses tools, for example with the server jar or Docker. Publish the results under `docs/experiments/` as described in [Experiments](experiments/README.md).
 
-- `--tasks` selects comma-separated IDs from the agent's task registry (default `all`). `--cells` selects comma-separated `<prompt>-<condition>` pairs (defaults `base-none,base-compile,base-full,bare-full`). `base` uses the information base for that condition and `bare` supplies no pieces.
+- `--tasks` selects comma-separated IDs from the agent's task registry (default `all`). `--cells` selects comma-separated `<prompt>-<condition>` pairs (defaults `base-none,base-compile,base-full,bare-full`). `base` uses the information base for that condition and `bare` supplies no pieces. `base-simulate`, not among the defaults, gives the model the prompt of `base-full` without `compile_code`.
 - `-k` sets the repetitions per task and cell (default 10). `--jobs` limits concurrent agents (default 4). The outer loop schedules repetitions first to keep an interrupted matrix balanced.
 - One Mill command builds the agent and evaluator and launches them as child processes. Keep other Mill clients out of that worktree until the command exits.
 - Each attempt writes under `pending/` and moves its completed record to `<cell>--<task>--rNN.json`. Terminal output and debug logs go under `logs/`. Rerunning the command skips completed filenames.
