@@ -17,7 +17,7 @@ object Summary {
   private val header =
     "task,cell,runs,passed,successRate,answered,limit,error,meanRoundTrips,meanRequests,meanCompileCalls,meanSimulateCalls,meanInputTokens,meanOutputTokens,totalRequests,totalInputTokens,totalOutputTokens,meanSeconds,olaussonN,olaussonPassAtN"
 
-  private val historicalOrder = List("base-none", "base-compile", "base-full", "bare-full")
+  private val historicalOrder = List("base-none", "base-compile", "base-simulate", "base-full", "bare-full")
 
   private def read(dir: Path, glob: String): List[(Path, JsonNode)] =
     Using.resource(Files.newDirectoryStream(dir, glob))(
