@@ -12,10 +12,12 @@ paths:
 
 ## Functional style
 
+For Scala implementation, refactoring and review, use the [functional style skill](../../.agents/skills/scala-functional-style/SKILL.md) and open the note for the decision at hand. Keep the module rules and the experimental inputs intact. Skip the skill for formatting alone.
+
 - Use `val` and immutable collections for new Scala code. Replace `var` accumulators and `while` loops with collection operations such as `map`, `filter` and `foldLeft`. Use tail recursion for state transitions without a direct collection operation.
 - Express decisions as values. Use an `if` expression for a simple condition and pattern matching for distinct cases or nested decisions.
 - Model absence with `Option` and failures the caller can handle with `Either`. Use `map` to transform a value, `flatMap` when the next step can also return `None` or `Left`, and `getOrElse` or `orElse` for fallbacks.
-- In a for-comprehension, a value definition after a generator (`todo = missing()` after `pass <- 1 to 3`) is computed for every element before the body runs, because it desugars to a `map`, which is strict on collections and ranges. Compute what depends on the effects of earlier iterations inside the body.
+- Keep reads that depend on earlier iterations inside the loop body. In the matrix, `pass <- 1 to 3` followed by `todo = missing()` and the guard `if todo.nonEmpty` maps the strict range before the first pass runs. The guard matters on Scala 3.10.0. See the [timing example](../../.agents/skills/scala-functional-style/references/state.md#when-a-later-read-depends-on-an-earlier-write).
 - Keep required mutation at API boundaries, for example when populating a Jackson JSON object or updating state owned by Alchemist. Keep the calculations that feed those effects pure.
 
 ### Examples

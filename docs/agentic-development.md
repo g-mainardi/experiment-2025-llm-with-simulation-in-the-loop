@@ -19,6 +19,12 @@ Each coding agent has its own configuration: instruction files, rules, skills, M
 
 The solution taken is to write the setup for a generic agent: in Claude Code's format, which is the most complete, with `AGENTS.md` as the entry point that names everything another agent must read (the rules by path, `CLAUDE.local.md`). What only a harness can apply is either kept out of the agents (checks in git hooks and CI) or configured per agent outside the repository (permissions, personal MCP servers).
 
+## Functional Scala examples
+
+The [Scala rule](../.claude/rules/scala.md#functional-style) points coding agents to the [functional style skill](../.agents/skills/scala-functional-style/SKILL.md). Its five notes cover data modelling, functions and contextual arguments, traversal, error handling and state. Each starts from a decision in application code and gives runnable examples with assertions. Links to the PPS lectures and lab exercises document the source of each technique. The examples work offline and stay out of the simulation agent's prompts.
+
+The skill is developed separately in `g-mainardi/scala-functional-style`. This checkout includes the contents of `skills/scala-functional-style` at commit `3f4f05cd1387bb1743416c28842c1fcb4fbfed9f`. Contributors can use the copy here without access to the private repository. To refresh it, run `python3 check.py` in the source checkout, review the directory diff, copy the verified skill into `.agents/skills/` and update this revision. Keep the relative link in `.claude/skills/`. The source repository also holds the refactoring exercises, saved answers and comparison report.
+
 ## From plan to pull request
 
 - A larger change is planned first as a sequence of steps, each one branch and one pull request.
@@ -45,4 +51,4 @@ Mistakes made by or with the agents, and the rule each one led to.
 - Generated Scala used `while`, `var` and nested `if`/`else` even next to functional code. The [Scala rule](../.claude/rules/scala.md#functional-style) now shows alternatives taken from the project.
 - An agent merged a PR as soon as CI passed. The workflow now requires an explicit instruction from the user before an agent merges a PR.
 - A scenario change left the server jar and the Docker image unable to simulate for two weeks: the jar kept only the first of the `META-INF/services` files its dependencies share and lost the Groovy script engine, while CI simulated only from the Mill classpath. The assembly now merges those files, and CI judges a program from the jar.
-- The Mill port of the matrix wrote its retry passes as a for-comprehension with `todo = missing` after the generator, which computed the runs to do for all three passes before the first one: every run started three times and the first two executions were overwritten. The [Scala rule](../.claude/rules/scala.md#functional-style) now warns about value definitions in for-comprehensions, and `exp.test` covers the pass loop.
+- The Mill port of the matrix wrote its retry passes as a for-comprehension with `todo = missing` followed by the guard `if todo.nonEmpty`, which computed the runs to do for all three passes before the first one: every run started three times and the first two executions were overwritten. The [Scala rule](../.claude/rules/scala.md#functional-style) now warns about value definitions in for-comprehensions, and `exp.test` covers the pass loop.
