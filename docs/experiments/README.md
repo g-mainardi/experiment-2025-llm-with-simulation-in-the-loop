@@ -9,6 +9,7 @@ One row per experiment: folder, question in one sentence, number of runs.
 | Folder | Question | Runs |
 | --- | --- | ---: |
 | [`20261113-feedback-comparison`](20261113-feedback-comparison/README.md) | Does the feedback of compilation and simulation help Gemini Flash Lite fix a circle formation program with a bug? | 160 |
+| [`20261222-feedback-ablation`](20261222-feedback-ablation/README.md) | With the same prompt in every cell, is the simulation alone enough to fix the program, or does the compiler next to it help? | 160 |
 
 ## Folder contents
 

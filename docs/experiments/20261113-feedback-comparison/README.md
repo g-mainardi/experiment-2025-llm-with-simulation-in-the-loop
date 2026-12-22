@@ -128,7 +128,7 @@ The difference (9 against 16) lies almost entirely in `circle-bug-half` (2 again
 - **`circle-bug-maxby`: the compilation error becomes the task.** In 9 runs out of 10 the first call compiles the program copied with a transcription error (the return type of `removeDeviceFromId` written twice). The model fixes that error and stops: 6 runs return the starting program, `maxBy` included, saying they "fixed a minor syntax error".
 - With `full` the first call is a simulation (the `simulate-first` piece): the plot shows the defect and the fixes are targeted (median 4 changed lines on `circle-bug-half`, 10/10).
 - Reading: a successful compilation says nothing about the behavior, and a compilation error moves the attention to the syntax. With 10 runs per cell the overall difference is not significant (p = 0.15); the one on `circle-bug-half` is (p = 0.0055).
-- A condition with the simulation only, without `compile_code`, is not in these data. It needs new runs, so it will be a new experiment.
+- A condition with the simulation only, without `compile_code`, is not in these data. It needed new runs, so it is a new experiment: the [feedback ablation of 2026-12-22](../20261222-feedback-ablation/README.md).
 
 ## How to regenerate
 
