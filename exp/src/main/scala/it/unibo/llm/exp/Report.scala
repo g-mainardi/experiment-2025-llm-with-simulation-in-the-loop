@@ -60,9 +60,17 @@ object Report {
           }
         )
         .distinct
-      val results = Summary.withAll(rows).map { row =>
+      val allRows = Summary.withAll(rows)
+      val results = allRows.map { row =>
         val (lo, hi) = wilson(row.passed, row.n)
         s"| ${row.task} | ${row.cell} | ${row.passed}/${row.n} | ${percent(row.passed.toDouble / row.n)} | ${percent(lo)}–${percent(hi)} |"
+      }
+      // One column per possible count of passed seeds, then the runs that could not be judged
+      val seedCounts: List[Option[(Int, Int)]] =
+        rows.flatMap(_.seeds).flatten.map(_._2).distinct.sorted.flatMap(n => (0 to n).map(i => Some(i -> n))) :+ None
+      val seedColumns = seedCounts.map(_.fold("Not judged")((passed, simulated) => s"$passed/$simulated"))
+      val seedRows    = allRows.map { row =>
+        s"| ${row.task} | ${row.cell} | ${seedCounts.map(count => row.seeds.count(_ == count)).mkString(" | ")} |"
       }
       val zeroCost = Summary.Cost(0, 0, 0, 0, BigDecimal(0))
       val costs    = List(
@@ -112,6 +120,14 @@ object Report {
            ~${results.mkString("\n")}
            ~
            ~![Passed runs per task and cell](success.png)
+           ~
+           ~### Seeds passed
+           ~
+           ~Runs by the number of seeds on which their final program passes. A run counts as passed only when every seed does. A program that could not be judged (missing, or with a compilation or simulation error) counts as failed.
+           ~
+           ~| Task | Cell | ${seedColumns.mkString(" | ")} |
+           ~| --- | --- |${" ---: |" * seedColumns.size}
+           ~${seedRows.mkString("\n")}
            ~
            ~### Tests between cells
            ~

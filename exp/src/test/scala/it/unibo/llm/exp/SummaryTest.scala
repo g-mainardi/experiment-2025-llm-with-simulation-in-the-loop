@@ -102,6 +102,35 @@ class SummaryTest {
     assert(!cleanContent.contains("\n\n\n"))
   }
 
+  @Test def runsBySeedsPassed(): Unit = {
+    val dir                                       = folder.newFolder().toPath
+    def write(run: Int, evaluation: String): Unit = Files.writeString(
+      dir.resolve(s"base-none--circle-control--r0$run.json"),
+      s"""{"task":"circle-control","model":"test","maxRoundTrips":20,"pieces":[],"condition":"none","outcome":"answered","modelRequests":1,"retries":0,"compileCalls":0,"simulateCalls":0,"inputTokens":10,"outputTokens":3,"durationSeconds":2.5,"evaluation":$evaluation}"""
+    )
+    def judged(seeds: Boolean*): String =
+      s"""{"passed":${seeds.forall(identity)},"reason":null,"seeds":[${seeds
+          .map(passed => s"""{"passed":$passed}""")
+          .mkString(",")}]}"""
+    write(1, judged(true, true, true))
+    write(2, judged(false, true, true))
+    write(3, judged(false, false, false))
+    write(4, judged(true, true, true))
+    // The seeds before a simulation error keep their verdict, but the program is not judged
+    write(5, """{"passed":false,"reason":"seed 1: Simulation error","seeds":[{"passed":true}]}""")
+    write(6, """{"passed":false,"reason":"no final program","seeds":[]}""")
+    Report.write(dir, "runs/test", 6, 1, List("circle-control"), List("base-none"), Summary.write(dir))
+    val content = Files.readString(dir.resolve("README.md"))
+    assert(content.contains("| Task | Cell | 0/3 | 1/3 | 2/3 | 3/3 | Not judged |"))
+    assert(
+      content.contains(
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: |\n| circle-control | base-none | 1 | 0 | 1 | 2 | 2 |"
+      )
+    )
+    // Only the programs that pass on every seed are passed runs
+    assert(content.contains("| circle-control | base-none | 2/6 |"))
+  }
+
   @Test def noRecordsNoPlots(): Unit = {
     val dir = folder.newFolder().toPath
     assert(Summary.write(dir).isEmpty)

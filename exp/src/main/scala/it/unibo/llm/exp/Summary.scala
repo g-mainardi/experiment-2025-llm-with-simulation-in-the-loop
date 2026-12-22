@@ -56,6 +56,13 @@ object Summary {
 
     val passed = records.count(_.required("evaluation").required("passed").booleanValue())
 
+    /** Per run, the seeds its final program passed and the seeds simulated; None if it could not be judged. */
+    val seeds: List[Option[(Int, Int)]] = records.map { record =>
+      val evaluation = record.required("evaluation")
+      val verdicts   = evaluation.path("seeds").elements().asScala.map(_.required("passed").booleanValue()).toList
+      Option.when(verdicts.nonEmpty && !evaluation.hasNonNull("reason"))(verdicts.count(identity) -> verdicts.size)
+    }
+
     private def mean(total: Long, places: Int): String =
       if (total % n == 0) (total / n).toString else rounded(total.toDouble / n, places).toString
 
