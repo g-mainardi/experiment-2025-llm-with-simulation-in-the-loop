@@ -17,7 +17,12 @@
   }
   body { font: 15px/1.5 system-ui, sans-serif; max-width: 72rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
   h1 { font-size: 1.5rem; margin: 0; }
-  h2 { font-size: 1.2rem; margin: 2.5rem 0 .75rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+  nav { display: flex; gap: .25rem; margin: 1.25rem 0 0; border-bottom: 1px solid var(--line); }
+  nav a { padding: .5rem 1rem; color: inherit; text-decoration: none; border-bottom: 3px solid transparent; }
+  nav a:hover { background: var(--soft); }
+  nav a[aria-current] { font-weight: 600; border-color: currentColor; }
+  h2 { font-size: 1.2rem; margin: 1.5rem 0 .75rem; }
+  h2 ~ h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
   h3 { font-size: 1rem; margin: 1.25rem 0 .4rem; }
   p { margin: .4rem 0; }
   .muted { color: var(--muted); }
@@ -43,6 +48,11 @@
   details { margin: .4rem 0; }
   summary { cursor: pointer; }
   #runs > details { border: 1px solid var(--line); border-radius: 6px; padding: .4rem .75rem; }
+  [data-tip] { cursor: help; }
+  [data-tip]:not(label), label[data-tip] > span { text-decoration: underline dotted var(--muted); text-underline-offset: .2em; }
+  #tip { position: fixed; z-index: 1; max-width: min(22rem, calc(100vw - 1rem)); box-sizing: border-box; padding: .5rem .75rem;
+    border-radius: 6px; background: light-dark(#1f2229, #eceef2); color: light-dark(#fff, #14161a); font-size: 14px;
+    pointer-events: none; }
   img { display: block; max-width: 100%; margin: .4rem 0; background: #fff; }
 </style>
 </head>
@@ -50,15 +60,23 @@
 <h1>Feedback matrix preview</h1>
 <p id="about" class="muted"></p>
 
+<nav aria-label="Views">
+  <a href="#new-matrix">New matrix</a>
+  <a href="#completed-runs">Completed runs</a>
+</nav>
+
+<main>
+<section id="new-matrix">
 <h2>Configure</h2>
 <div class="row">
-  <fieldset id="tasks"><legend>Tasks</legend></fieldset>
-  <fieldset id="cells"><legend>Cells</legend></fieldset>
+  <fieldset id="tasks"><legend data-tip="The program the agent starts from and has to bring to the goal. The model is never told whether it has a bug. Every task you select runs with every prompt and every set of tools you select.">Tasks</legend></fieldset>
+  <fieldset id="prompts"><legend data-tip="What the model reads together with the program. It changes how much the model knows, not what it can do. With both selected, every task runs with each of them.">Prompt</legend></fieldset>
+  <fieldset id="tools"><legend data-tip="What the model can use to check its program before the final answer. It changes the feedback, not the prompt. Each round of tool calls takes one more request to the model.">Tools</legend></fieldset>
 </div>
 <div class="row">
-  <label>Repetitions <input id="k" type="number" min="1" required></label>
-  <label>Parallel agents <input id="jobs" type="number" min="1" required></label>
-  <label>Directory <input id="directory" required></label>
+  <label data-tip="How many times each task runs with the same prompt and tools (-k). The answers of the model vary: more repetitions make the success rate more precise and cost proportionally more requests."><span>Repetitions</span> <input id="k" type="number" min="1" required></label>
+  <label data-tip="How many runs go on at the same time (--jobs). It changes how long the matrix takes and how much it loads this computer and the per-minute quota of the model, not the number of requests."><span>Parallel agents</span> <input id="jobs" type="number" min="1" required></label>
+  <label data-tip="Where the matrix writes its records, logs and summary. In a directory already used, the runs it has are skipped: raise the repetitions to add new ones to them."><span>Directory</span> <input id="directory" required></label>
 </div>
 <div id="estimate" aria-live="polite"></div>
 <h3>Command</h3>
@@ -68,20 +86,26 @@
 
 <h2>What the model receives</h2>
 <div class="row">
-  <label>Task <select id="task"></select></label>
-  <label>Cell <select id="cell"></select></label>
-  <label>Compare with <select id="other"></select></label>
+  <label data-tip="Changes the program at the end of the prompt."><span>Task</span> <select id="task"></select></label>
+  <label data-tip="base gives the goal and the context before the program, bare gives only the program."><span>Prompt</span> <select id="prompt"></select></label>
+  <label data-tip="Changes the tools declared in the request. The base prompt stays the same."><span>Tools</span> <select id="condition"></select></label>
+  <label data-tip="Shows only what changes from the cell chosen here, a prompt and its tools, to the one chosen on the left."><span>Compare with</span> <select id="other"></select></label>
 </div>
 <div id="request"></div>
+</section>
 
+<section id="completed-runs">
 <h2>Completed runs</h2>
 <div class="row">
-  <label>Task <select id="runTask"></select></label>
-  <label>Cell <select id="runCell"></select></label>
-  <label>Verdict <select id="runVerdict"></select></label>
+  <label data-tip="Keeps the runs that started from this program."><span>Task</span> <select id="runTask"></select></label>
+  <label data-tip="Keeps the runs with this prompt and these tools, written as prompt-tools. A run launched outside a matrix has only its tools."><span>Cell</span> <select id="runCell"></select></label>
+  <label data-tip="Keeps the runs with this verdict. The oracle simulates the final program again after the run, from several initial layouts: passed means right on all of them. The model never sees it."><span>Verdict</span> <select id="runVerdict"></select></label>
 </div>
 <p id="runCount" class="muted" aria-live="polite"></p>
 <div id="runs"></div>
+</section>
+</main>
+<div id="tip" role="tooltip" hidden></div>
 
 <script id="data" type="application/json">__DATA__</script>
 <script>
@@ -89,27 +113,123 @@
 const data = JSON.parse(document.getElementById("data").textContent)
 const $ = id => document.getElementById(id)
 // Every value goes in as text: programs and answers come from the model
-const h = (tag, props, ...children) => {
+const h = (tag, { tip, ...props }, ...children) => {
   const element = Object.assign(document.createElement(tag), props)
+  if (tip) element.dataset.tip = tip
+  // A label shows its explanation when its control has the focus, anything else needs a focus of its own
+  if (tip && tag !== "label") element.tabIndex = 0
   element.append(...children.flat().filter(child => child != null))
   return element
 }
 const number = (value, digits = 0) => value.toLocaleString("en", { maximumFractionDigits: digits })
+const requestCount = value => `${number(value)} model request${value === 1 ? "" : "s"}`
 const options = (select, values) => select.replaceChildren(...values.map(v => h("option", { value: v }, v || "none")))
 const table = (head, rows) => h("div", { className: "table" }, h("table", {},
-  h("thead", {}, h("tr", {}, head.map(cell => h("th", { scope: "col" }, cell)))),
+  h("thead", {}, h("tr", {}, head.map(([text, tip]) => h("th", { scope: "col", tip }, text)))),
   h("tbody", {}, rows.map(row => h("tr", {}, row.map(cell => h("td", {}, cell)))))))
+
+// What each choice changes. The tasks bring their own description, from Tasks.scala
+const help = {
+  prompt: {
+    base: "With help: before the program, the prompt gives the goal and the context to reach it",
+    bare: "No help: one line and the program. The goal is missing, so the model isn't told what the formation should look like"
+  },
+  condition: {
+    none: "The model can only read the code. It answers in one request, so these runs cost the least.",
+    compile: "The model can compile its program (compile_code). It reads the compiler errors but never sees what the robots do.",
+    simulate: "The model can simulate its program (simulate_code) and gets the plot of the robots over time. Compiler errors reach it too, because the program is compiled first.",
+    full: "The model can both compile and simulate (compile_code and simulate_code), and chooses which to use."
+  },
+  outcome: {
+    answered: "The model gave a final answer, right or wrong.",
+    limit: "The model was still calling tools when it ran out of rounds, so there is no final answer.",
+    error: "The infrastructure failed, not the model. The estimates leave this run out."
+  },
+  seed: {
+    seed: "The random initial layout of the robots.",
+    passed: "Whether every measure is within its limit from this layout.",
+    meanRadius: "Mean distance of the followers from the leader at the end.",
+    rmse: "How far the followers are from the target circle (root mean square error), at its worst in the last part of the simulation.",
+    angularGap: "How uneven the spacing along the circle is: the largest deviation from the ideal angle between two neighbours, relative to that angle, at its worst in the last part of the simulation.",
+    hausdorff: "How far the robots are from the places of the ideal shape, at its worst in the last part of the simulation.",
+    minDistance: "The smallest distance between two robots in the last part of the simulation.",
+    convergence: "The simulated time from which the shape stays within its limit, or never."
+  }
+}
+const limits = { rmse: ["maxRmse", "at most"], angularGap: ["maxAngularGap", "at most"],
+  hausdorff: ["maxHausdorff", "at most"], minDistance: ["minDistance", "at least"] }
+
+// One element shows every explanation, next to what the pointer or the focus is on
+const tip = $("tip")
+const hideTip = () => { tip.hidden = true }
+let owner
+function showTip({ target }) {
+  owner = target.closest?.("[data-tip]")
+  if (!owner) return hideTip()
+  tip.textContent = owner.dataset.tip
+  tip.hidden = false
+  placeTip()
+}
+function placeTip() {
+  if (tip.hidden) return
+  const box = owner.getBoundingClientRect(), group = owner.closest("fieldset")?.getBoundingClientRect()
+  const beside = group && group.right + tip.offsetWidth + 16 <= innerWidth
+  const left = beside ? group.right + 8 : Math.max(8, Math.min(box.left, innerWidth - tip.offsetWidth - 8))
+  const below = beside ? box.top : box.bottom + 8
+  const top = below + tip.offsetHeight <= innerHeight ? below : Math.max(8, box.top - tip.offsetHeight - 8)
+  Object.assign(tip.style, { left: left + "px", top: top + "px" })
+}
+document.querySelectorAll("[data-tip]:not(label)").forEach(element => { element.tabIndex = 0 })
+document.addEventListener("mouseover", showTip)
+document.documentElement.addEventListener("mouseleave", hideTip)
+document.addEventListener("focusin", event => {
+  showTip(event)
+  if (!tip.hidden) event.target.setAttribute("aria-describedby", "tip")
+})
+document.addEventListener("focusout", event => {
+  event.target.removeAttribute("aria-describedby")
+  hideTip()
+})
+document.addEventListener("keydown", event => { if (event.key === "Escape") hideTip() })
+// Moving the focus with the keyboard can scroll the page
+addEventListener("scroll", placeTip, true)
+
+// The two views, chosen by the fragment of the URL so that the back button and links work
+function showView() {
+  const views = [...document.querySelectorAll("main > section")]
+  const current = views.find(view => "#" + view.id === location.hash) ?? views[0]
+  for (const view of views) view.hidden = view !== current
+  for (const link of document.querySelectorAll("nav a"))
+    if (link.hash === "#" + current.id) link.setAttribute("aria-current", "page")
+    else link.removeAttribute("aria-current")
+  hideTip()
+  scrollTo(0, 0)
+}
+addEventListener("hashchange", showView)
+showView()
 
 $("about").textContent = `${data.model}, at most ${data.maxRoundTrips} rounds of tool calls per run. ` +
   `Prompts and tools from commit ${data.commit}, captured without sending anything to the model.`
 
 // Configure
-const checks = (parent, names, checked) => parent.append(...names.map(name =>
-  h("label", {}, h("input", { type: "checkbox", value: name, checked: checked(name) }), " " + name)))
-const selected = parent => [...parent.querySelectorAll("input:checked")].map(input => input.value)
+// A cell of the matrix is a prompt with a condition, i.e. the tools: here they are two separate choices
+for (const cell of data.cells) cell.prompt = cell.name.slice(0, -cell.condition.length - 1)
 const cellOf = name => data.cells.find(cell => cell.name === name)
-checks($("tasks"), data.tasks, () => true)
-checks($("cells"), data.cells.map(cell => cell.name), name => data.defaults.cells.includes(name))
+const taskIds = data.tasks.map(task => task.id)
+const taskTip = Object.fromEntries(data.tasks.map(task => [task.id, task.description]))
+const distinct = field => [...new Set(data.cells.map(cell => cell[field]))]
+const defaults = field => new Set(data.defaults.cells.map(name => cellOf(name)[field]))
+const promptTip = name => {
+  const { pieces } = data.cells.find(cell => cell.prompt === name)
+  return help.prompt[name] + (pieces.length ? ` (pieces: ${pieces.join(", ")}).` : ".")
+}
+const cellTip = name => `${promptTip(cellOf(name).prompt)} ${help.condition[cellOf(name).condition]}`
+const checks = (parent, names, checked, tipOf) => parent.append(...names.map(name =>
+  h("label", { tip: tipOf(name) }, h("input", { type: "checkbox", value: name, checked: checked(name) }), " ", h("span", {}, name))))
+const selected = parent => [...parent.querySelectorAll("input:checked")].map(input => input.value)
+checks($("tasks"), taskIds, () => true, id => taskTip[id])
+checks($("prompts"), distinct("prompt"), name => defaults("prompt").has(name), promptTip)
+checks($("tools"), distinct("condition"), name => defaults("condition").has(name), name => help.condition[name])
 $("k").value = data.defaults.k
 $("jobs").value = data.defaults.jobs
 const today = new Date()
@@ -117,13 +237,15 @@ $("directory").value = "runs/matrix-" + today.getFullYear() +
   String(today.getMonth() + 1).padStart(2, "0") + String(today.getDate()).padStart(2, "0")
 
 function configure() {
-  const tasks = selected($("tasks")), cells = selected($("cells")), k = $("k").valueAsNumber
+  const tasks = selected($("tasks")), prompts = selected($("prompts")), tools = selected($("tools"))
+  const cells = data.cells.filter(cell => prompts.includes(cell.prompt) && tools.includes(cell.condition)).map(cell => cell.name)
+  const k = $("k").valueAsNumber
   const valid = tasks.length && cells.length && [$("k"), $("jobs"), $("directory")].every(input => input.checkValidity())
   $("copy").disabled = !valid
   $("server").textContent = ""
   $("estimate").replaceChildren()
   if (!valid) {
-    $("command").textContent = "Choose at least one task and one cell, a directory, and whole numbers from 1 up."
+    $("command").textContent = "Choose at least one task, one prompt and one set of tools, a directory, and whole numbers from 1 up."
     return
   }
   const pairs = tasks.flatMap(task => cells.map(cell => ({ cell, cost: data.costs[task][cell] })))
@@ -138,8 +260,8 @@ function configure() {
   $("estimate").append(
     h("p", {}, h("strong", {}, `${number(runs)} runs`), ": " + [...estimate, ...bound].join(", plus ") + "."),
     h("p", { className: "muted" }, `Mean model requests per run, from the runs in ${data.directory} with the same ` +
-      "model, task, tools and prompt pieces (their number in brackets):"),
-    table(["Task", ...cells], tasks.map(task => [task, ...cells.map(cell => {
+      "model, task, tools and prompt pieces (their number in brackets). Each column is a cell, written as prompt-tools:"),
+    table([["Task"], ...cells.map(cell => [cell, cellTip(cell)])], tasks.map(task => [task, ...cells.map(cell => {
       const cost = data.costs[task][cell]
       return cost.runs ? `${number(cost.requests / cost.runs, 1)} (${cost.runs})` : `no data, at most ${most(cell)}`
     })])))
@@ -149,7 +271,7 @@ function configure() {
   $("server").textContent = "Runs already in the directory are skipped." +
     (cells.some(cell => cellOf(cell).condition !== "none") ? " Start the MCP server first: these cells use its tools." : "")
 }
-for (const id of ["tasks", "cells", "k", "jobs", "directory"]) $(id).addEventListener("input", configure)
+for (const id of ["tasks", "prompts", "tools", "k", "jobs", "directory"]) $(id).addEventListener("input", configure)
 $("copy").addEventListener("click", async () => {
   await navigator.clipboard.writeText($("command").textContent)
   $("copy").textContent = "Copied"
@@ -187,7 +309,8 @@ const diffView = (before, after) => h("pre", {}, diff(before, after).map(([kind,
   h("div", { className: kind }, signs[kind] + line)))
 
 function showRequest() {
-  const requests = data.requests[$("task").value], cell = $("cell").value, other = $("other").value
+  const requests = data.requests[$("task").value], other = $("other").value
+  const cell = data.cells.find(({ prompt, condition }) => prompt === $("prompt").value && condition === $("condition").value).name
   const request = requests[cell], tools = toolsOf(request)
   const parts = []
   if (other) {
@@ -214,11 +337,12 @@ function showRequest() {
   }
   $("request").replaceChildren(...parts)
 }
-options($("task"), data.tasks)
-options($("cell"), data.cells.map(cell => cell.name))
+options($("task"), taskIds)
+options($("prompt"), distinct("prompt"))
+options($("condition"), distinct("condition"))
 options($("other"), ["", ...data.cells.map(cell => cell.name)])
-$("cell").value = data.defaults.cells.at(-1)
-for (const id of ["task", "cell", "other"]) $(id).addEventListener("input", showRequest)
+$("condition").value = distinct("condition").at(-1)
+for (const id of ["task", "prompt", "condition", "other"]) $(id).addEventListener("input", showRequest)
 showRequest()
 
 // Completed runs
@@ -249,7 +373,7 @@ function callView(call, index, parameters) {
 function runView({ record, calls, verdict }) {
   const { evaluation } = record
   const parts = [
-    h("p", {}, `Outcome: ${record.outcome}. ${record.modelRequests} model requests (${record.retries} retries), ` +
+    h("p", {}, "Outcome: ", h("span", { tip: help.outcome[record.outcome] }, record.outcome), `. ${requestCount(record.modelRequests)} (${record.retries} retries), ` +
       `${number(record.inputTokens)} input and ${number(record.outputTokens)} output tokens, ` +
       `${number(record.durationSeconds, 1)} s.`),
     h("p", { className: "muted" }, `Started ${record.startedAt ?? "at an unknown time"}, commit ${record.commit ?? "not recorded"}` +
@@ -260,7 +384,12 @@ function runView({ record, calls, verdict }) {
   ]
   if (evaluation?.seeds?.length) {
     const fields = Object.keys(evaluation.seeds[0])
-    parts.push(table(fields, evaluation.seeds.map(seed => fields.map(field =>
+    const seedTip = field => {
+      const [key, sense] = limits[field] ?? []
+      const limit = evaluation.criterion?.[key]
+      return help.seed[field] + (limit == null ? "" : ` Limit: ${sense} ${number(limit, 3)}.`)
+    }
+    parts.push(table(fields.map(field => [field, seedTip(field)]), evaluation.seeds.map(seed => fields.map(field =>
       typeof seed[field] === "number" ? number(seed[field], 3) : String(seed[field] ?? "never")))))
   }
   parts.push(h("h3", {}, "Tool calls"))
@@ -287,7 +416,7 @@ function showRuns() {
   $("runs").replaceChildren(...shown.map(run => {
     const details = h("details", {}, h("summary", {}, run.file.replace(/\.json$/, "") + " ",
       h("span", { className: verdictClass[run.verdict] }, run.verdict),
-      h("span", { className: "muted" }, `, ${run.record.modelRequests} requests`)))
+      h("span", { className: "muted" }, `, ${requestCount(run.record.modelRequests)}`)))
     // Built when opened: the plots of a whole matrix are too many to decode at once
     details.addEventListener("toggle", () => details.append(...runView(run)), { once: true })
     return details

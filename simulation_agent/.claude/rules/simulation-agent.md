@@ -6,7 +6,7 @@ How it works: [Running the experiment](../../../docs/experiment.md#running-the-e
 - Runs use only the most recent Gemini Flash Lite (`gemini-3.5-flash-lite` as of 2026-11), never Flash or Pro: the experiment asks whether the smallest model works. Every model request counts against the quota: report how many a trial used (`modelRequests` in the record).
 - The prompt pieces in `resources/prompts/` are the information base of the experiment: rewording a piece changes the conditions of every result obtained with it. Prefer a new piece; otherwise say in the PR which results the change affects.
 - The `base` cells of the matrix share one prompt, `goal,scala3,classpath,api,procedure`, so none of these pieces may name a tool: `exp.test` checks it. `procedure-*`, `parameters`, `simulate-first` and `stop` belong to the first comparison and name the tools.
-- A task is an entry in `Tasks.scala` with its starting program in `resources/tasks/<id>.scala.txt`. A task with a new kind of target needs a `Target` case and the matching field in `RunRecord`, in the form `Evaluate` reads.
+- A task is an entry in `Tasks.scala` with its starting program in `resources/tasks/<id>.scala.txt` and a description of the bug, shown by `exp.preview` and never sent to the model. A task with a new kind of target needs a `Target` case and the matching field in `RunRecord`, in the form `Evaluate` reads.
 - A new or changed field of `RunRecord` is documented in [Run records](../../../docs/experiment.md#run-records) in the same commit, and older records must stay readable by `Evaluate` and by the summary of the matrix.
 - Ollama models can't receive images in tool results; Gemini can.
 

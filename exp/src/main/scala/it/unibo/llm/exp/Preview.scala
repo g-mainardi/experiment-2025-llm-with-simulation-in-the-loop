@@ -196,7 +196,7 @@ object Preview {
       "commit"        -> RunRecord.codeVersion().fold("unknown")((commit, dirty) => commit + (if (dirty) " (dirty)" else "")),
       "directory"     -> dir.toString,
       "defaults"      -> Map("k" -> k.toInt, "jobs" -> jobs.toInt, "cells" -> cells.split(",").toList),
-      "tasks"         -> Tasks.all.map(_.id),
+      "tasks"         -> Tasks.all.map(task => Map("id" -> task.id, "description" -> task.description)),
       "cells"         -> Matrix.Cells.map(c => Map("name" -> c.name, "condition" -> c.condition, "pieces" -> c.pieces)),
       "requests"      -> requests,
       "costs"         -> Tasks.all
