@@ -32,6 +32,7 @@ import scala.io.Source
 import scala.jdk.CollectionConverters._
 import scala.jdk.OptionConverters.RichOptional
 import scala.jdk.StreamConverters._
+import scala.util.Using
 
 object ScafiTestUtils {
 
@@ -80,9 +81,8 @@ object ScafiTestUtils {
 
   /** The scenario with the program class and the export dir filled in, and YAML fragments merged on top. */
   def loadScenario(programClass: String, exportDir: Path, overrides: List[String] = Nil): Loader = {
-    val spec = Source
-      .fromResource("swarmSimulation.yml")
-      .mkString
+    val spec = Using
+      .resource(Source.fromResource("swarmSimulation.yml"))(_.mkString)
       .replace("{{ }}", programClass)
       .replace("{{EXPORT_DIR}}", exportDir.toAbsolutePath.toString)
     LoadAlchemist.from(new StringReader(spec), YamlProvider.INSTANCE, overrides.asJava)
@@ -298,25 +298,26 @@ object ScafiTestUtils {
 
   private def loadCsvFromSimulation(exportDir: Path): NodePosition.TimeStampedNodesPositions = {
     // The exporter appends the variable values to the file name: the export dir holds just this file
-    val csvFile          = Files.list(exportDir).toScala(List).find(_.toString.endsWith(".csv")).get
+    val csvFile          = Using.resource(Files.list(exportDir))(_.iterator.asScala.find(_.toString.endsWith(".csv"))).get
     val sanitizedContent = Files
       .readString(csvFile)
       .linesIterator
       .filterNot(_.startsWith("#"))
       .mkString("\n")
     val sanitizedFile = Files.writeString(csvFile, sanitizedContent)
-    val reader        = CSVReader.open(sanitizedFile.toFile)
-    reader.iterator.map { row =>
-      val time     = row.head.toDouble
-      val position = row.tail
-        .grouped(2)
-        .zipWithIndex
-        .map { case (xy, index) =>
-          index.toString -> NodePosition(xy(0).toDouble, xy(1).toDouble)
-        }
-        .toMap
-      time -> position
-    }.toMap
+    Using.resource(CSVReader.open(sanitizedFile.toFile))(_.iterator.map(snapshot).toMap)
+  }
+
+  private def snapshot(row: Seq[String]): (Double, NodePosition.NodesPositions) = {
+    val time      = row.head.toDouble
+    val positions = row.tail
+      .grouped(2)
+      .zipWithIndex
+      .map { case (xy, index) =>
+        index.toString -> NodePosition(xy(0).toDouble, xy(1).toDouble)
+      }
+      .toMap
+    time -> positions
   }
 
   private def plotNodePositions(positions: NodePosition.TimeStampedNodesPositions): String = {

@@ -250,7 +250,7 @@ object Preview {
     val embedded = json.writeValueAsString(node(data)).replace("<", "\\u003c")
     Files.writeString(
       page,
-      Source.fromResource("preview.html")(using Codec.UTF8).mkString.replace("__DATA__", embedded)
+      Using.resource(Source.fromResource("preview.html")(using Codec.UTF8))(_.mkString).replace("__DATA__", embedded)
     )
     println(s"Open ${page.toUri}")
   }

@@ -14,6 +14,7 @@ import java.util.concurrent.Future
 import scala.jdk.StreamConverters._
 import scala.sys.process._
 import scala.util.Try
+import scala.util.Using
 import scala.util.control.NonFatal
 
 /** Judges the final program of each agent run record with `FormationOracle` and writes the result in the record as
@@ -61,7 +62,7 @@ object Evaluate {
         System.err.println("Usage: Evaluate <absolute path of the runs dir> [--force] [--threads=n]")
         sys.exit(2)
     }
-    val files           = Files.list(dir).toScala(List).filter(_.toString.endsWith(".json")).sorted
+    val files           = Using.resource(Files.list(dir))(_.toScala(List)).filter(_.toString.endsWith(".json")).sorted
     val records         = files.map(file => file -> json.readTree(file.toFile).asInstanceOf[ObjectNode])
     val (done, pending) = records.partition { case (_, record) => record.has("evaluation") && !force }
     done.foreach { case (file, _) => println(s"${file.getFileName}: already evaluated") }
