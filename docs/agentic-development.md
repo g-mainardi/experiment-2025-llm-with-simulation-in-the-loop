@@ -35,7 +35,7 @@ This checkout includes [scala-functional-style v1.0.0](https://github.com/g-main
 ## Checks
 
 - Git hooks, enabled by any `./mill` run (see [Git hooks](../README.md#git-hooks)): Conventional Commits for every message, scalafmt before a commit that touches Scala, and no deletion of a branch that an open pull request uses.
-- CI ([`ci.yml`](../.github/workflows/ci.yml)): formatting, compilation of all modules, the offline matrix report test, the `SimulationProbe` smoke test, a program judged by `Evaluate` from the server jar, the Docker build and the commit messages, gathered in the `success` check that `master` requires.
+- CI ([`ci.yml`](../.github/workflows/ci.yml)): formatting, compilation of all modules, the offline tests of the matrix, the preview of its requests, the `SimulationProbe` smoke test, a program judged by `Evaluate` from the server jar, the Docker build and the commit messages, gathered in the `success` check that `master` requires.
 - Renovate ([`renovate.json`](../renovate.json)) opens the dependency updates, including the versions in `build.mill`.
 - To track adoption of the [Scala style rule](../.claude/rules/scala.md#functional-style), count new uses of `while` and `var` in PR diffs. The command below finds candidate lines. Check each match to exclude comments and strings, and use the PR's base branch in place of `origin/master` for a stacked PR.
 

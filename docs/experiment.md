@@ -6,17 +6,18 @@ Experiment where an LLM acts as "programmer in the loop": it writes ScaFi aggreg
 
 ## Running the experiment
 
-Build tool is Mill (`./mill`, version pinned in `.mill-version`). Scala 3.10.0, the version the Alchemist ScaFi incarnation is built with (it is Scala 3 only since Alchemist 45). `./mill exp.test` checks the retry passes of the matrix, its summary, its report and the measure of the delivered programs. `mcp_server.test` holds the dev-only `SimulationProbe` (`./mill mcp_server.test.runMain it.unibo.llm.mcp.server.SimulationProbe <abs path to CircleFormation.scala>`), which checks that `simulate_code` runs the submitted code (also with `class` in comments and strings and a redefined `ShapeFormation`), that `FormationOracle` accepts the given program and rejects the three `circle-bug-*` mutants, and that `LineFormation`, `SquareFormation`, `VFormation` (the files next to the given one) and a rotated `VFormation` (`+π/4`) each pass their own slot shape and no other while the given `CircleFormation` fails them all, on one seed. It exits with 1 when a check fails, and CI runs it as a smoke test. CI also builds the server jar and judges `CircleFormation` with `Evaluate` from it, because the jar merges every dependency into one file and can lose what the Mill classpath has: the assembly keeps the lines of all the `META-INF/services` files the dependencies share, such as the Scala, Groovy and Kotlin script engines (the scenario formulas need Groovy).
+Build tool is Mill (`./mill`, version pinned in `.mill-version`). Scala 3.10.0, the version the Alchemist ScaFi incarnation is built with (it is Scala 3 only since Alchemist 45). `./mill exp.test` checks the retry passes of the matrix, its summary, its report, the measure of the delivered programs and the data of its preview. `mcp_server.test` holds the dev-only `SimulationProbe` (`./mill mcp_server.test.runMain it.unibo.llm.mcp.server.SimulationProbe <abs path to CircleFormation.scala>`), which checks that `simulate_code` runs the submitted code (also with `class` in comments and strings and a redefined `ShapeFormation`), that `FormationOracle` accepts the given program and rejects the three `circle-bug-*` mutants, and that `LineFormation`, `SquareFormation`, `VFormation` (the files next to the given one) and a rotated `VFormation` (`+π/4`) each pass their own slot shape and no other while the given `CircleFormation` fails them all, on one seed. It exits with 1 when a check fails, and CI runs it as a smoke test. CI also builds the server jar and judges `CircleFormation` with `Evaluate` from it, because the jar merges every dependency into one file and can lose what the Mill classpath has: the assembly keeps the lines of all the `META-INF/services` files the dependencies share, such as the Scala, Groovy and Kotlin script engines (the scenario formulas need Groovy).
 
 ```bash
 ./mill mcp_server.compile                 # compile a module
-./mill mcp_server.run                     # start MCP server (ServerMain, Jetty on :8080, endpoint /mcp)
+./mill mcp_server.run                     # start MCP server (ServerMain, Jetty on :8080 or on the port given as argument, endpoint /mcp)
 ./mill mcp_server.assembly                # fat jar -> out/mcp_server/assembly.dest/out.jar
 java -jar out/mcp_server/assembly.dest/out.jar
 docker compose up                         # server via server.Dockerfile
 
 ./mill simulation_agent.run gemini-3.5-flash-lite circle-control [--pieces=a,b] [--condition=full] [--max-round-trips=20]   # Scala agent; server must already be running
 ./mill mcp_server.runMain it.unibo.llm.mcp.server.Evaluate "$PWD/runs" [--force] [--threads=n]   # judge the final programs of the run records
+./mill exp.preview [dir]                  # local page to configure a matrix before launching it and to browse the runs in dir (default runs)
 ./mill exp.matrix runs/control -k 1 --jobs 2 --tasks circle-control --cells base-none,base-full
 ./mill exp.summary runs/control            # regenerate the CSV and plots from evaluated records
 ```
@@ -125,13 +126,21 @@ Fields of `evaluation`:
   - `delivery/delivery.csv` has one row per task and cell, then `bugs` for the tasks that start from a program with a bug and `all`: what the answers hold, the runs passed with the checked and with the delivered program, and how many verdicts are `lost` and `gained` from the first to the second. The command also prints every run whose answer does not hold the checked program.
 - After the final evaluation the matrix also creates `README.md` if absent. It records the design, run and evaluation revisions, per-cell Wilson intervals, how many runs pass on 0, 1, 2 or all 3 seeds, and the costs of matrix, error and pilot records, and links the two plots. Complete the question, cell comparisons, data notes and follow-up analyses by hand.
 
+### Preview
+
+`./mill exp.preview [dir]` writes a self-contained HTML page (`out/exp/preview.dest/index.html`, replaced at each call) and prints its URL. It sends no request to Gemini and needs neither the API key nor a running MCP server. The page can't launch anything: a matrix starts only from the terminal, with the command copied from it. `dir` (default `runs`) is where it looks for the runs already done, in every subfolder except `pending/`, for example `runs/matrix-20261222`.
+
+- **Configure**: tasks, cells (all those `exp.matrix` accepts, starting from its defaults), repetitions, parallel agents and directory give the number of runs, the estimated model requests and tokens, and the `./mill exp.matrix` command. The estimate multiplies the mean cost of the runs in `dir` with the same model, task, condition and prompt pieces, leaving out those that ended in `error`. It compares the names of the pieces, not their text, so runs made before a piece was reworded count too. For a combination without runs the page gives the most requests the round-trip budget allows.
+- **What the model receives**: the prompt and the tools of each task and cell, and the differences between two cells. [`Preview`](../exp/src/main/scala/it/unibo/llm/exp/Preview.scala) runs the agent's own code (`AgentTask` with the Gemini client of `Main`) against an MCP server it starts on a free port, with an HTTP client that keeps the first request instead of sending it. What it shows is therefore the body Gemini would receive, after the conversions of LangChain4j: for example, the default value of `timeout` in the schema of `simulate_code` doesn't reach the model.
+- **Completed runs**: for each record the tool calls with the submitted code, the result and the plots, the final answer, the cost and the verdict of the oracle. The calls come from `logs/<name>.log` and the plots from `logs/<name>.debug.log`, so they are the ones the model received, not new simulations. The data published on Zenodo have no debug logs: their plots are missing from the page. A run without logs shows only its final program. Copies of a record, such as the trials put in `pilot/`, count once.
+
 ## Architecture
 
 [`build.mill`](../build.mill) defines three top-level modules.
 
 - **`mcp_server`**: MCP server exposing two tools. `ServerMain` → `ScafiMcpServer`, which uses the plain MCP Java SDK 2.x (Jackson 3, mapper from `McpJsonDefaults`) with a Streamable HTTP servlet transport on Jetty. Tool input schemas are JSON files in `resources/schemas/`. `Main.scala` runs the scenario with `CircleFormation` in the Alchemist GUI, slowed down, for debugging. `FormationOracle` holds the circle and slot shape metrics and the acceptance thresholds used by `Evaluate` and `SimulationProbe`, on positions from `ScafiTestUtils.simulate` (the `simulate_code` pipeline without the plot).
 - **`simulation_agent`**: Scala agent on LangChain4j 1.23: an `AiServices` assistant with the server's tools from `McpToolProvider`, which runs the tool loop. No dependency on `mcp_server`. Ollama models can't receive images in tool results (LangChain4j raises `UnsupportedFeatureException`), Gemini can.
-- **`exp`**: runs the feedback matrix, uses the task registry from `simulation_agent` and launches `Evaluate` with the server's own classpath.
+- **`exp`**: runs the feedback matrix, uses the task registry from `simulation_agent` and launches `Evaluate`, and the server for the [preview](#preview), with the server's own classpath.
 
 The agent and server communicate over Streamable HTTP at `/mcp`. The agent uses `StreamableHttpMcpTransport` and the server uses `HttpServletStreamableServerTransportProvider`. The legacy HTTP SSE transport (`/mcp/sse` + `/mcp/message`) is deprecated by the MCP spec and no longer in recent LangChain4j releases.
 

@@ -77,9 +77,14 @@ object exp extends Common {
   def mvnDeps = Seq(mvn"io.github.pityka::nspl-awt:0.19.0")
   def mainClass = Some("it.unibo.llm.exp.Matrix")
 
+  // Shared with the preview, which starts from the same selection
+  private val defaultK     = 5
+  private val defaultJobs  = 4
+  private val defaultCells = "base-none,base-compile,base-simulate,base-full"
+
   def matrix(
       @mainargs.arg(positional = true) dir: String = "runs/matrix-" + java.time.LocalDate.now.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE),
-      k: Int = 5, jobs: Int = 4, tasks: String = "all", cells: String = "base-none,base-compile,base-simulate,base-full"
+      k: Int = defaultK, jobs: Int = defaultJobs, tasks: String = "all", cells: String = defaultCells
   ) = Task.Command(exclusive = true) {
     val evaluatorClasspath = mcp_server.runClasspath().map(_.path).mkString(java.io.File.pathSeparator)
     // Keep the same shell syntax for .env as the agent setup, and keep credentials out of Mill's task outputs.
@@ -103,5 +108,18 @@ object exp extends Common {
     runner().run(args = Seq(evaluatorClasspath, dir), mainClass = "it.unibo.llm.exp.Delivery", workingDir = forkWorkingDir())
   }
 
-  object test extends SbtTests with scalalib.TestModule.Junit4
+  def preview(@mainargs.arg(positional = true) dir: String = "runs") = Task.Command {
+    val serverClasspath = mcp_server.runClasspath().map(_.path).mkString(java.io.File.pathSeparator)
+    runner().run(
+      args = Seq(serverClasspath, dir, Task.dest.toString, defaultK.toString, defaultJobs.toString, defaultCells),
+      mainClass = "it.unibo.llm.exp.Preview",
+      // Otherwise the agent's logger empties the debug log of the last run
+      forkEnv = Map("AGENT_LOG" -> (Task.dest / "agent.log").toString),
+      workingDir = forkWorkingDir()
+    )
+  }
+
+  object test extends SbtTests with scalalib.TestModule.Junit4 {
+    override def forkEnv = Task(super.forkEnv() + ("AGENT_LOG" -> (Task.dest / "agent.log").toString))
+  }
 }

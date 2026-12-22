@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feedback matrix preview</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --line: light-dark(#d5d9e0, #3a3f4a);
+    --soft: light-dark(#f5f6f8, #1f2229);
+    --muted: light-dark(#5b6270, #a2a9b8);
+    --good: light-dark(#116329, #6fd08c);
+    --bad: light-dark(#a40e26, #ff8f8f);
+    --added: light-dark(#dafbe1, #12381f);
+    --removed: light-dark(#ffebe9, #4a1a1d);
+  }
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 72rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+  h1 { font-size: 1.5rem; margin: 0; }
+  h2 { font-size: 1.2rem; margin: 2.5rem 0 .75rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+  h3 { font-size: 1rem; margin: 1.25rem 0 .4rem; }
+  p { margin: .4rem 0; }
+  .muted { color: var(--muted); }
+  .good { color: var(--good); }
+  .bad { color: var(--bad); }
+  .row { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; margin: .75rem 0; }
+  fieldset { align-self: start; border: 1px solid var(--line); border-radius: 6px; margin: 0; }
+  fieldset label { display: block; }
+  .row > label { display: grid; gap: .2rem; }
+  input, select, button { font: inherit; }
+  input[type=number] { width: 5rem; }
+  #directory { width: 18rem; }
+  pre { font: 13px/1.45 ui-monospace, monospace; background: var(--soft); border: 1px solid var(--line); border-radius: 6px;
+    padding: .75rem; margin: .4rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  pre.scroll { max-height: 32rem; overflow: auto; }
+  pre div { min-height: 1.45em; }
+  .added { background: var(--added); }
+  .removed { background: var(--removed); }
+  .table { overflow-x: auto; }
+  table { border-collapse: collapse; margin: .5rem 0; font-variant-numeric: tabular-nums; }
+  th, td { border: 1px solid var(--line); padding: .25rem .6rem; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  details { margin: .4rem 0; }
+  summary { cursor: pointer; }
+  #runs > details { border: 1px solid var(--line); border-radius: 6px; padding: .4rem .75rem; }
+  img { display: block; max-width: 100%; margin: .4rem 0; background: #fff; }
+</style>
+</head>
+<body>
+<h1>Feedback matrix preview</h1>
+<p id="about" class="muted"></p>
+
+<h2>Configure</h2>
+<div class="row">
+  <fieldset id="tasks"><legend>Tasks</legend></fieldset>
+  <fieldset id="cells"><legend>Cells</legend></fieldset>
+</div>
+<div class="row">
+  <label>Repetitions <input id="k" type="number" min="1" required></label>
+  <label>Parallel agents <input id="jobs" type="number" min="1" required></label>
+  <label>Directory <input id="directory" required></label>
+</div>
+<div id="estimate" aria-live="polite"></div>
+<h3>Command</h3>
+<pre id="command"></pre>
+<button id="copy" type="button">Copy command</button>
+<p id="server" class="muted"></p>
+
+<h2>What the model receives</h2>
+<div class="row">
+  <label>Task <select id="task"></select></label>
+  <label>Cell <select id="cell"></select></label>
+  <label>Compare with <select id="other"></select></label>
+</div>
+<div id="request"></div>
+
+<h2>Completed runs</h2>
+<div class="row">
+  <label>Task <select id="runTask"></select></label>
+  <label>Cell <select id="runCell"></select></label>
+  <label>Verdict <select id="runVerdict"></select></label>
+</div>
+<p id="runCount" class="muted" aria-live="polite"></p>
+<div id="runs"></div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict"
+const data = JSON.parse(document.getElementById("data").textContent)
+const $ = id => document.getElementById(id)
+// Every value goes in as text: programs and answers come from the model
+const h = (tag, props, ...children) => {
+  const element = Object.assign(document.createElement(tag), props)
+  element.append(...children.flat().filter(child => child != null))
+  return element
+}
+const number = (value, digits = 0) => value.toLocaleString("en", { maximumFractionDigits: digits })
+const options = (select, values) => select.replaceChildren(...values.map(v => h("option", { value: v }, v || "none")))
+const table = (head, rows) => h("div", { className: "table" }, h("table", {},
+  h("thead", {}, h("tr", {}, head.map(cell => h("th", { scope: "col" }, cell)))),
+  h("tbody", {}, rows.map(row => h("tr", {}, row.map(cell => h("td", {}, cell)))))))
+
+$("about").textContent = `${data.model}, at most ${data.maxRoundTrips} rounds of tool calls per run. ` +
+  `Prompts and tools from commit ${data.commit}, captured without sending anything to the model.`
+
+// Configure
+const checks = (parent, names, checked) => parent.append(...names.map(name =>
+  h("label", {}, h("input", { type: "checkbox", value: name, checked: checked(name) }), " " + name)))
+const selected = parent => [...parent.querySelectorAll("input:checked")].map(input => input.value)
+const cellOf = name => data.cells.find(cell => cell.name === name)
+checks($("tasks"), data.tasks, () => true)
+checks($("cells"), data.cells.map(cell => cell.name), name => data.defaults.cells.includes(name))
+$("k").value = data.defaults.k
+$("jobs").value = data.defaults.jobs
+const today = new Date()
+$("directory").value = "runs/matrix-" + today.getFullYear() +
+  String(today.getMonth() + 1).padStart(2, "0") + String(today.getDate()).padStart(2, "0")
+
+function configure() {
+  const tasks = selected($("tasks")), cells = selected($("cells")), k = $("k").valueAsNumber
+  const valid = tasks.length && cells.length && [$("k"), $("jobs"), $("directory")].every(input => input.checkValidity())
+  $("copy").disabled = !valid
+  $("server").textContent = ""
+  $("estimate").replaceChildren()
+  if (!valid) {
+    $("command").textContent = "Choose at least one task and one cell, a directory, and whole numbers from 1 up."
+    return
+  }
+  const pairs = tasks.flatMap(task => cells.map(cell => ({ cell, cost: data.costs[task][cell] })))
+  const known = pairs.filter(pair => pair.cost.runs), unknown = pairs.filter(pair => !pair.cost.runs)
+  const total = field => known.reduce((sum, { cost }) => sum + cost[field] / cost.runs * k, 0)
+  const most = cell => cellOf(cell).condition === "none" ? 1 : data.maxRoundTrips + 1
+  const runs = pairs.length * k
+  const estimate = known.length ? [`about ${number(total("requests"))} model requests, ` +
+    `${number(total("inputTokens"))} input and ${number(total("outputTokens"))} output tokens`] : []
+  const bound = unknown.length ? [`at most ${number(unknown.reduce((sum, pair) => sum + most(pair.cell) * k, 0))} ` +
+    `requests, without retries, for the ${number(unknown.length * k)} runs of the combinations with no data`] : []
+  $("estimate").append(
+    h("p", {}, h("strong", {}, `${number(runs)} runs`), ": " + [...estimate, ...bound].join(", plus ") + "."),
+    h("p", { className: "muted" }, `Mean model requests per run, from the runs in ${data.directory} with the same ` +
+      "model, task, tools and prompt pieces (their number in brackets):"),
+    table(["Task", ...cells], tasks.map(task => [task, ...cells.map(cell => {
+      const cost = data.costs[task][cell]
+      return cost.runs ? `${number(cost.requests / cost.runs, 1)} (${cost.runs})` : `no data, at most ${most(cell)}`
+    })])))
+  const directory = "'" + $("directory").value.replaceAll("'", "'\"'\"'") + "'"
+  $("command").textContent = `./mill exp.matrix ${directory} -k ${k} --jobs ${$("jobs").value} ` +
+    `--tasks ${tasks.join(",")} --cells ${cells.join(",")}`
+  $("server").textContent = "Runs already in the directory are skipped." +
+    (cells.some(cell => cellOf(cell).condition !== "none") ? " Start the MCP server first: these cells use its tools." : "")
+}
+for (const id of ["tasks", "cells", "k", "jobs", "directory"]) $(id).addEventListener("input", configure)
+$("copy").addEventListener("click", async () => {
+  await navigator.clipboard.writeText($("command").textContent)
+  $("copy").textContent = "Copied"
+  setTimeout(() => { $("copy").textContent = "Copy command" }, 1500)
+})
+configure()
+
+// What the model receives
+const promptOf = request => request.contents.flatMap(content => content.parts).map(part => part.text).join("\n")
+const toolsOf = request => (request.tools ?? []).flatMap(tool => tool.functionDeclarations ?? [])
+const toolText = tool => [tool.description, "", "Parameters:", ...Object.entries(tool.parameters.properties).map(
+  ([name, { type, description, ...rest }]) => {
+    const need = (tool.parameters.required ?? []).includes(name) ? "required" : "optional"
+    return `- ${name} (${type.toLowerCase()}, ${need}): ${description}` +
+      (Object.values(rest).some(value => [value].flat().length && Object.keys(value).length) ? " " + JSON.stringify(rest) : "")
+  })].join("\n")
+
+/** The lines of two texts, marked "removed" or "added" where they differ (longest common subsequence). */
+function diff(before, after) {
+  const a = before.split("\n"), b = after.split("\n")
+  const common = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0))
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--)
+    common[i][j] = a[i] === b[j] ? common[i + 1][j + 1] + 1 : Math.max(common[i + 1][j], common[i][j + 1])
+  const lines = []
+  let i = 0, j = 0
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && a[i] === b[j]) { lines.push(["", a[i++]]); j++ }
+    else if (j === b.length || (i < a.length && common[i + 1][j] >= common[i][j + 1])) lines.push(["removed", a[i++]])
+    else lines.push(["added", b[j++]])
+  }
+  return lines
+}
+const signs = { "": "  ", removed: "- ", added: "+ " }
+const diffView = (before, after) => h("pre", {}, diff(before, after).map(([kind, line]) =>
+  h("div", { className: kind }, signs[kind] + line)))
+
+function showRequest() {
+  const requests = data.requests[$("task").value], cell = $("cell").value, other = $("other").value
+  const request = requests[cell], tools = toolsOf(request)
+  const parts = []
+  if (other) {
+    const before = requests[other], beforeTools = toolsOf(before)
+    const same = promptOf(before) === promptOf(request)
+    parts.push(h("p", {}, `From ${other} (-) to ${cell} (+).`),
+      h("h3", {}, "Prompt"),
+      same ? h("p", {}, "The two cells send the same prompt.") : diffView(promptOf(before), promptOf(request)),
+      h("h3", {}, "Tools"))
+    const names = [...new Set([...beforeTools, ...tools].map(tool => tool.name))]
+    if (!names.length) parts.push(h("p", {}, "Neither cell gives any tool."))
+    for (const name of names) {
+      const [old, now] = [beforeTools, tools].map(list => list.find(tool => tool.name === name))
+      if (old && now && toolText(old) === toolText(now)) parts.push(h("p", {}, h("code", {}, name), ": the same in both."))
+      else parts.push(h("p", {}, h("code", {}, name), !old ? `: only in ${cell}.` : !now ? `: only in ${other}.` : ":"),
+        old && now ? diffView(toolText(old), toolText(now))
+          : h("pre", { className: old ? "removed" : "added" }, toolText(old ?? now)))
+    }
+  } else {
+    parts.push(h("h3", {}, "Prompt"), h("pre", {}, promptOf(request)), h("h3", {}, "Tools"))
+    if (!tools.length) parts.push(h("p", {}, "No tools: the model answers in one request."))
+    for (const tool of tools) parts.push(h("p", {}, h("code", {}, tool.name)), h("pre", {}, toolText(tool)))
+    parts.push(h("details", {}, h("summary", {}, "Raw request to Gemini"), h("pre", {}, JSON.stringify(request, null, 2))))
+  }
+  $("request").replaceChildren(...parts)
+}
+options($("task"), data.tasks)
+options($("cell"), data.cells.map(cell => cell.name))
+options($("other"), ["", ...data.cells.map(cell => cell.name)])
+$("cell").value = data.defaults.cells.at(-1)
+for (const id of ["task", "cell", "other"]) $(id).addEventListener("input", showRequest)
+showRequest()
+
+// Completed runs
+const nameOf = run => run.file.split("/").at(-1).replace(/\.json$/, "")
+const runs = data.runs.map(run => {
+  // The matrix names its records <cell>--<task>--rNN: other records have only the condition
+  const parts = nameOf(run).split("--"), evaluation = run.record.evaluation
+  return { ...run, cell: parts.length === 3 ? parts[0] : run.record.condition ?? "unknown",
+    verdict: !evaluation ? "not judged" : evaluation.passed ? "passed" : "failed" }
+})
+const verdictClass = { passed: "good", failed: "bad", "not judged": "muted" }
+
+function callView(call, index, parameters) {
+  const { program, ...others } = call.arguments
+  if (parameters) others.parameters = JSON.stringify(parameters)
+  const missing = (call.result ?? "").split("\n").filter(line => line === "<image/png image>").length - call.plots.length
+  const text = (call.result ?? "No result in the log.").split("\n").filter(line => line !== "<image/png image>").join("\n")
+  return [
+    h("h3", {}, `${index + 1}. ${call.name}`, call.failed ? h("span", { className: "bad" }, " (error)") : null),
+    Object.entries(others).map(([name, value]) => h("p", {}, `${name}: ${value}`)),
+    program == null ? null : h("details", {}, h("summary", {}, "Program sent"), h("pre", { className: "scroll" }, program)),
+    text ? h("pre", { className: "scroll" }, text) : null,
+    call.plots.map((plot, i) => h("img", { src: "data:image/png;base64," + plot, alt: `Plot ${i + 1} returned by call ${index + 1}` })),
+    missing > 0 ? h("p", { className: "muted" }, "The call returned a plot, which only the debug log of the run keeps.") : null
+  ].flat()
+}
+
+function runView({ record, calls, verdict }) {
+  const { evaluation } = record
+  const parts = [
+    h("p", {}, `Outcome: ${record.outcome}. ${record.modelRequests} model requests (${record.retries} retries), ` +
+      `${number(record.inputTokens)} input and ${number(record.outputTokens)} output tokens, ` +
+      `${number(record.durationSeconds, 1)} s.`),
+    h("p", { className: "muted" }, `Started ${record.startedAt ?? "at an unknown time"}, commit ${record.commit ?? "not recorded"}` +
+      `${record.dirty ? " (dirty)" : ""}, pieces: ${(record.pieces ?? []).join(", ") || "none"}.`),
+    record.error ? h("p", { className: "bad" }, record.error) : null,
+    h("h3", {}, "Verdict of the oracle"),
+    h("p", { className: verdictClass[verdict] }, verdict + (evaluation?.reason ? `: ${evaluation.reason}` : ""))
+  ]
+  if (evaluation?.seeds?.length) {
+    const fields = Object.keys(evaluation.seeds[0])
+    parts.push(table(fields, evaluation.seeds.map(seed => fields.map(field =>
+      typeof seed[field] === "number" ? number(seed[field], 3) : String(seed[field] ?? "never")))))
+  }
+  parts.push(h("h3", {}, "Tool calls"))
+  if (!calls) parts.push(h("p", {}, "No log of this run next to its record, so only the final program is known."),
+    record.finalProgram ? h("pre", { className: "scroll" }, record.finalProgram) : null)
+  else if (!calls.length) parts.push(h("p", {}, "None."))
+  else {
+    const recorded = record.compileCalls + record.simulateCalls
+    if (calls.length !== recorded) parts.push(h("p", { className: "bad" },
+      `The log has ${calls.length} tool calls and the record ${recorded}: the log may hold more than one run.`))
+    // The log prints the scenario parameters as an empty text: the record has them, one entry per simulation
+    const parameters = [...(record.simulateParameters ?? [])]
+    calls.forEach((call, i) => parts.push(...callView(call, i, call.name === "simulate_code" ? parameters.shift() : null)))
+  }
+  parts.push(h("h3", {}, "Final answer"), record.answer ? h("pre", { className: "scroll" }, record.answer) : h("p", {}, "None."))
+  return parts.filter(part => part != null)
+}
+
+function showRuns() {
+  const keep = (id, value) => $(id).value === "all" || $(id).value === value
+  const shown = runs.filter(run => keep("runTask", run.record.task) && keep("runCell", run.cell) && keep("runVerdict", run.verdict))
+  $("runCount").textContent = `${shown.length} of ${runs.length} runs in ${data.directory}, ` +
+    `${shown.filter(run => run.verdict === "passed").length} passed.`
+  $("runs").replaceChildren(...shown.map(run => {
+    const details = h("details", {}, h("summary", {}, run.file.replace(/\.json$/, "") + " ",
+      h("span", { className: verdictClass[run.verdict] }, run.verdict),
+      h("span", { className: "muted" }, `, ${run.record.modelRequests} requests`)))
+    // Built when opened: the plots of a whole matrix are too many to decode at once
+    details.addEventListener("toggle", () => details.append(...runView(run)), { once: true })
+    return details
+  }))
+}
+const values = field => ["all", ...new Set(runs.map(field))]
+options($("runTask"), values(run => run.record.task))
+options($("runCell"), values(run => run.cell))
+options($("runVerdict"), values(run => run.verdict))
+for (const id of ["runTask", "runCell", "runVerdict"]) $(id).addEventListener("input", showRuns)
+showRuns()
+</script>
+</body>
+</html>

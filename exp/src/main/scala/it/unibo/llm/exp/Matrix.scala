@@ -18,17 +18,25 @@ object Matrix {
 
   private[exp] case class Cell(name: String, condition: String, pieces: List[String])
 
-  private[exp] def cell(name: String): Cell = name.split("-", 2).toList match {
-    case prompt :: condition :: Nil if Tasks.Conditions.contains(condition) =>
-      val pieces = prompt match {
-        case "bare" => Nil
-        // The same prompt for every condition: the cells differ only in the tools the model has
-        case "base" => List("goal", "scala3", "classpath", "api", "procedure")
-        case _      => throw IllegalArgumentException(s"Unknown prompt in cell $name (expected base or bare)")
-      }
-      Cell(name, condition, pieces)
-    case _ => throw IllegalArgumentException(s"Invalid cell $name (conditions: ${Tasks.Conditions.mkString(", ")})")
-  }
+  private[exp] val Model = "gemini-3.5-flash-lite"
+
+  private[exp] val MaxRoundTrips = 20
+
+  /** Every cell a matrix can run, `<prompt>-<condition>`. */
+  private[exp] val Cells: List[Cell] = for {
+    (prompt, pieces) <- List(
+                          // The same prompt for every condition: the cells differ only in the tools the model has
+                          "base" -> List("goal", "scala3", "classpath", "api", "procedure"),
+                          "bare" -> Nil
+                        )
+    condition <- Tasks.Conditions
+  } yield Cell(s"$prompt-$condition", condition, pieces)
+
+  private[exp] def cell(name: String): Cell = Cells
+    .find(_.name == name)
+    .getOrElse(throw IllegalArgumentException(s"Unknown cell $name (expected ${Cells.map(_.name).mkString(", ")})"))
+
+  private[exp] val Java = Path.of(sys.props("java.home"), "bin", "java").toString
 
   private def selection(value: String): List[String] = {
     val items = value.split(",", -1).map(_.trim).toList
@@ -61,12 +69,7 @@ object Matrix {
   /** Runs `Evaluate` on the records of `dir`, with its output in `dir/logs/evaluate.log`, and returns its exit code. */
   private[exp] def evaluate(classpath: String, dir: Path, flags: String*): Int = execute(
     Seq(
-      Path.of(sys.props("java.home"), "bin", "java").toString,
-      "-Dsun.java2d.opengl=false",
-      "-cp",
-      classpath,
-      "it.unibo.llm.mcp.server.Evaluate",
-      dir.toString
+      Java, "-Dsun.java2d.opengl=false", "-cp", classpath, "it.unibo.llm.mcp.server.Evaluate", dir.toString
     ) ++ flags,
     ProcessBuilder.Redirect.appendTo(dir.resolve("logs/evaluate.log").toFile)
   )
@@ -78,10 +81,10 @@ object Matrix {
     val pieceArg = Option.when(run.cell.pieces.nonEmpty)(s"--pieces=${run.cell.pieces.mkString(",")}")
     val args     = Seq(
       agent,
-      "gemini-3.5-flash-lite",
+      Model,
       run.task,
       s"--condition=${run.cell.condition}",
-      "--max-round-trips=20",
+      s"--max-round-trips=$MaxRoundTrips",
       s"--record=$pending"
     ) ++ pieceArg
     val status =

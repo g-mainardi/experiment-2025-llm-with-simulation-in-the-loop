@@ -24,6 +24,8 @@ jobs:
       - run: ./mill mill.scalalib.scalafmt/checkFormatAll
       - run: ./mill __.compile
       - run: ./mill exp.test
+      # Captures the request of every cell with the tools of the real server, without a key
+      - run: ./mill exp.preview
       - name: Simulation smoke test
         run: ./mill mcp_server.test.runMain it.unibo.llm.mcp.server.SimulationProbe "$PWD/mcp_server/src/main/scala/it/unibo/scafi/CircleFormation.scala"
       # The server jar (also the one in the Docker image) merges every dependency into one file, which can lose what

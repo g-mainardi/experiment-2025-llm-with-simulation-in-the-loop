@@ -59,6 +59,8 @@ The terminal shows each tool call, its result and the final answer; `/tmp/simula
 
 To judge whether the final program of each run really forms the circle, run `./mill mcp_server.runMain it.unibo.llm.mcp.server.Evaluate "$PWD/runs"`: it simulates each final program on three seeds, with the scenario defaults and the target radius, and writes the verdict and the metrics in the record (see [offline evaluation](docs/experiment.md#offline-evaluation)). It needs no model requests and the agent never sees its result. Simulations run in parallel (`--threads=n`, default half the logical cores) and identical programs are simulated once, with the same results as one at a time.
 
+Before a feedback comparison, `./mill exp.preview` writes a local page that shows the prompt and the tools each cell sends to the model, estimates the model requests from the runs in `runs/` (or in the directory given as argument), and gives the command to copy. It sends nothing to the model. The same page browses the completed runs, with the submitted code, the plots and the verdicts (see [Preview](docs/experiment.md#preview)).
+
 Run a feedback comparison with `./mill exp.matrix`. It loads `.env` and runs all registered tasks in four cells (`base-none`, `base-compile`, `base-simulate`, `base-full`), with 5 repetitions and up to four agents in parallel. Start the MCP server separately for cells that use tools. To choose a directory, tasks, cells, repetition count and parallelism, for example:
 
 ```bash
