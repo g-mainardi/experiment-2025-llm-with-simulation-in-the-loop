@@ -47,13 +47,15 @@ object ImageToolResultConverter extends McpToolResultConverter {
 /** A tool call: tool name, JSON arguments, and whether the tool returned an error. */
 final case class ToolCall(name: String, arguments: JsonNode, failed: Boolean)
 
-class AgentTask(model: ChatModel, prompt: String, condition: String, maxRoundTrips: Int) {
+class AgentTask(
+    model: ChatModel,
+    prompt: String,
+    condition: String,
+    maxRoundTrips: Int,
+    serverUrl: String = "http://localhost:8080/mcp"
+) {
 
   private val logger = org.slf4j.LoggerFactory.getLogger("AgentTask")
-
-  private val hostname = System.getenv().asScala.getOrElse("MCP_SERVER_HOSTNAME", "mcp-server")
-
-  logger.info("MCP Server Hostname: {}", hostname)
 
   private val json = new ObjectMapper()
 
@@ -67,7 +69,7 @@ class AgentTask(model: ChatModel, prompt: String, condition: String, maxRoundTri
   def execute(): String = if (condition == "none") assistant(None).chat(prompt)
   else {
     val transport = new StreamableHttpMcpTransport.Builder()
-      .url("http://localhost:8080/mcp")
+      .url(serverUrl)
       .logResponses(true)
       .logRequests(true)
       .build()

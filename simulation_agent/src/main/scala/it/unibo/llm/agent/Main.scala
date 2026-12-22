@@ -23,6 +23,20 @@ object Main {
     sys.exit(2)
   }
 
+  private val LogRequestsAndResponses = true
+
+  /** The Gemini client of the runs. The preview of the matrix uses it too, with an HTTP client that sends nothing. */
+  def gemini(modelName: String, apiKey: String): GoogleAiGeminiChatModel.GoogleAiGeminiChatModelBuilder =
+    GoogleAiGeminiChatModel
+      .builder()
+      .apiKey(apiKey)
+      .modelName(modelName)
+      // Gemini 3 rejects tool calls sent back without their thought signatures
+      .returnThinking(true)
+      .sendThinking(true)
+      .maxRetries(0) // RetryingChatModel retries instead
+      .logRequestsAndResponses(LogRequestsAndResponses)
+
   def main(args: Array[String]): Unit = {
     val (flags, positional) = args.toList.partition(_.startsWith("--"))
     val options             = flags.map { flag =>
@@ -54,29 +68,18 @@ object Main {
       "Starting simulation agent with model {} on task {}, condition {}, prompt pieces {}, at most {} round trips",
       modelName, taskId, condition, pieces.mkString(","), maxRoundTrips
     )
-    val gemini                  = modelName.toLowerCase.startsWith("gemini")
-    val logRequestsAndResponses = true
     // Gemini 3.5 Flash-Lite and later ignore temperature, top_p and top_k, and Google asks to stop sending them
     // (later generations will answer 400): the record says null, the model's own sampling
     val (temperature, chatModel) =
-      if (gemini)
-        None -> GoogleAiGeminiChatModel
-          .builder()
-          .apiKey(System.getenv("GOOGLE_API_KEY"))
-          .modelName(modelName)
-          // Gemini 3 rejects tool calls sent back without their thought signatures
-          .returnThinking(true)
-          .sendThinking(true)
-          .maxRetries(0) // RetryingChatModel retries instead
-          .logRequestsAndResponses(logRequestsAndResponses)
-          .build()
+      if (modelName.toLowerCase.startsWith("gemini"))
+        None -> gemini(modelName, System.getenv("GOOGLE_API_KEY")).build()
       else {
         val ollamaTemperature = 0.0
         Some(ollamaTemperature) -> OllamaChatModel
           .builder()
           .temperature(ollamaTemperature)
-          .logRequests(logRequestsAndResponses)
-          .logResponses(logRequestsAndResponses)
+          .logRequests(LogRequestsAndResponses)
+          .logResponses(LogRequestsAndResponses)
           .modelName(modelName)
           .baseUrl("http://localhost:11434")
           .build()

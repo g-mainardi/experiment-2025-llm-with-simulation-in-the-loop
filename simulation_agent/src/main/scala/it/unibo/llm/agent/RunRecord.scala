@@ -34,7 +34,7 @@ object RunRecord {
   /** The commit checked out in the worktree and whether the worktree has changes git doesn't ignore; None outside a git
     * checkout or without git. Read from the worktree, not from the build: don't change it while runs go on.
     */
-  private def codeVersion(): Option[(String, Boolean)] = {
+  def codeVersion(): Option[(String, Boolean)] = {
     def git(args: String*): Option[String] = Try(("git" +: args).!!(ProcessLogger(_ => ())).trim).toOption
     git("rev-parse", "HEAD").zip(git("status", "--porcelain").map(_.nonEmpty))
   }
