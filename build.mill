@@ -98,5 +98,10 @@ object exp extends Common {
     runner().run(args = Seq(dir), mainClass = "it.unibo.llm.exp.Summary", workingDir = forkWorkingDir())
   }
 
+  def delivery(@mainargs.arg(positional = true) dir: String) = Task.Command {
+    val evaluatorClasspath = mcp_server.runClasspath().map(_.path).mkString(java.io.File.pathSeparator)
+    runner().run(args = Seq(evaluatorClasspath, dir), mainClass = "it.unibo.llm.exp.Delivery", workingDir = forkWorkingDir())
+  }
+
   object test extends SbtTests with scalalib.TestModule.Junit4
 }

@@ -16,6 +16,7 @@ One row per experiment: folder, question in one sentence, number of runs.
 - `README.md`: the report, following the [template](#readme-template).
 - `summary.csv`: the summary per task and cell written by `./mill exp.summary <dir>`.
 - `success.png` and `cost.png`: the plots drawn from the records by `./mill exp.summary <dir>`.
+- `delivery.csv`, when the report uses it: the programs delivered in the answers against the ones the matrix judged, written by [`./mill exp.delivery <dir>`](../experiment.md#feedback-comparison).
 
 ## Data on Zenodo
 

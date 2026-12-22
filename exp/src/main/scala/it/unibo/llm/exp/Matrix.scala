@@ -58,6 +58,19 @@ object Matrix {
       }
   }
 
+  /** Runs `Evaluate` on the records of `dir`, with its output in `dir/logs/evaluate.log`, and returns its exit code. */
+  private[exp] def evaluate(classpath: String, dir: Path, flags: String*): Int = execute(
+    Seq(
+      Path.of(sys.props("java.home"), "bin", "java").toString,
+      "-Dsun.java2d.opengl=false",
+      "-cp",
+      classpath,
+      "it.unibo.llm.mcp.server.Evaluate",
+      dir.toString
+    ) ++ flags,
+    ProcessBuilder.Redirect.appendTo(dir.resolve("logs/evaluate.log").toFile)
+  )
+
   private def runOne(agent: String, dir: Path, run: Run): Unit = {
     val log      = dir.resolve(s"logs/${run.name}")
     val attempt  = s"${run.name}-${UUID.randomUUID()}.json"
@@ -108,18 +121,6 @@ object Matrix {
     def missing = runs.filterNot(run => Files.exists(dir.resolve(s"${run.name}.json")))
     List("pending", "errors", "logs").foreach(name => Files.createDirectories(dir.resolve(name)))
 
-    def evaluate(flags: String*): Int = execute(
-      Seq(
-        Path.of(sys.props("java.home"), "bin", "java").toString,
-        "-Dsun.java2d.opengl=false",
-        "-cp",
-        classpath,
-        "it.unibo.llm.mcp.server.Evaluate",
-        dir.toString
-      ) ++ flags,
-      ProcessBuilder.Redirect.appendTo(dir.resolve("logs/evaluate.log").toFile)
-    )
-
     Using.resource(
       FileChannel.open(dir.resolve("pending/matrix.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE)
     ) { file =>
@@ -133,7 +134,9 @@ object Matrix {
           val evaluator = Executors.newSingleThreadScheduledExecutor()
           try {
             evaluator.scheduleWithFixedDelay(
-              () => if (evaluate("--threads=4") != 0) System.err.println("!! Evaluate failed, see logs/evaluate.log"),
+              () =>
+                if (evaluate(classpath, dir, "--threads=4") != 0)
+                  System.err.println("!! Evaluate failed, see logs/evaluate.log"),
               0,
               30,
               TimeUnit.SECONDS
@@ -151,7 +154,7 @@ object Matrix {
             evaluator.awaitTermination(Long.MaxValue, TimeUnit.NANOSECONDS)
           }
         }
-        require(evaluate() == 0, s"Final evaluation failed, see ${dir.resolve("logs/evaluate.log")}")
+        require(evaluate(classpath, dir) == 0, s"Final evaluation failed, see ${dir.resolve("logs/evaluate.log")}")
         val summary = Summary.write(dir)
         require(missing.isEmpty, s"${missing.size} runs still missing after three passes. Rerun the matrix to resume.")
         Report.write(dir, directory, k, jobs, tasks, cells.map(_.name), summary)
