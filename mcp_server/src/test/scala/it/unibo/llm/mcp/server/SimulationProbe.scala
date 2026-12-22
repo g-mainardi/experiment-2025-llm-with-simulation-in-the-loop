@@ -1,5 +1,6 @@
 package it.unibo.llm.mcp.server
 
+import it.unibo.llm.mcp.server.utils.NodePosition
 import it.unibo.llm.mcp.server.utils.ScafiTestUtils
 
 import java.nio.file.Files
@@ -28,6 +29,7 @@ object SimulationProbe {
   private val ProbeSeed = 0
 
   def main(args: Array[String]): Unit = {
+    checkConvergence()
     val source = Files.readString(Paths.get(args(0)))
     val out    = args.lift(1).map(Paths.get(_)).getOrElse(Files.createTempDirectory("probe-evidence"))
     Files.createDirectories(out)
@@ -51,17 +53,21 @@ object SimulationProbe {
       out.resolve("plot-radius-2.0.png"),
       Map("radius" -> 2.0)
     )
-    if (original.nonEmpty && original == modified)
-      println("=> B1 and B2 produced the SAME PNG, byte for byte: the radius change was ignored")
-    else if (original.nonEmpty && modified.nonEmpty) println("=> B1 and B2 produced DIFFERENT PNGs")
+    original.zip(modified).foreach { (first, second) =>
+      if (first == second) println("=> B1 and B2 produced the SAME PNG, byte for byte: the radius change was ignored")
+      else println("=> B1 and B2 produced DIFFERENT PNGs")
+    }
     val notCompiling = viaTool("B3 program that does not compile", broken, out.resolve("plot-not-compiling.png"))
     viaTool("B4 renamed class, radius 2.0", renamed, out.resolve("plot-renamed.png"))
     val radius3 = source.replace("* radius", "* 3.0")
     val third   = viaTool("B5 same class, radius 3.0 (after B2)", radius3, out.resolve("plot-radius-3.0.png"))
-    if (third.nonEmpty && third == modified)
-      println("=> B5 same as B2: the class of the previous simulation was reused")
-    else if (third.nonEmpty && third != original)
-      println("=> B5 differs from B1 and B2: each simulation runs its own code")
+    third match {
+      case Some(hash) if modified.contains(hash) =>
+        println("=> B5 same as B2: the class of the previous simulation was reused")
+      case Some(hash) if !original.contains(hash) =>
+        println("=> B5 differs from B1 and B2: each simulation runs its own code")
+      case _ => ()
+    }
     // Issue #23: the class to simulate was the first word after `class`, also in comments, strings and a redefined
     // ShapeFormation
     val decoys = mutant(
@@ -110,8 +116,27 @@ object SimulationProbe {
     sys.exit(if (passed) 0 else 1)
   }
 
-  /** Calls the tool code and saves the returned PNG; returns the PNG SHA-256 hash (empty on error). */
-  private def viaTool(label: String, program: String, png: Path, parameters: Map[String, Any] = Map.empty): String = {
+  // One follower on the x axis, at the target, outside tolerance, or exactly on the threshold.
+  private def checkConvergence(): Unit = {
+    def check(distances: List[Double], expected: Option[Double]): Unit = {
+      val trace = distances.zipWithIndex.map { (x, index) =>
+        index * 10.0 -> Map(FormationOracle.LeaderId -> NodePosition(0, 0), "2" -> NodePosition(x, 0))
+      }.toMap
+      assert(FormationOracle.circle(trace, 1, 0).convergence == expected, distances)
+      assert(FormationOracle.slotShape(trace, "line", 1, 0).convergence == expected, distances)
+    }
+    check(List(1.0, 1.0), Some(0.0))
+    check(List(1.0, 2.0), None)
+    check(List(1.0, 2.0, 1.25, 1.0), Some(20.0))
+  }
+
+  /** Calls the tool code and saves the returned PNG; returns the PNG SHA-256 hash on success. */
+  private def viaTool(
+      label: String,
+      program: String,
+      png: Path,
+      parameters: Map[String, Any] = Map.empty
+  ): Option[String] = {
     println(s"-- $label")
     try {
       time(ScafiTestUtils.simulateProgram(program, 60.seconds, parameters)) match {
@@ -120,11 +145,15 @@ object SimulationProbe {
           Files.write(png, bytes)
           val sha = MessageDigest.getInstance("SHA-256").digest(bytes).map("%02x".format(_)).mkString
           println(s"ok in $ms ms, PNG saved to ${png.getFileName}, SHA-256 $sha")
-          sha
-        case (ms, (_, errors, _)) => println(s"error returned by the tool ($ms ms):\n  ${errors.mkString("\n  ")}"); ""
+          Some(sha)
+        case (ms, (_, errors, _)) =>
+          println(s"error returned by the tool ($ms ms):\n  ${errors.mkString("\n  ")}")
+          None
       }
     } catch {
-      case e: Exception => println(s"exception from the tool: ${e.toString.linesIterator.next()}"); ""
+      case e: Exception =>
+        println(s"exception from the tool: ${e.toString.linesIterator.next()}")
+        None
     }
   }
 
