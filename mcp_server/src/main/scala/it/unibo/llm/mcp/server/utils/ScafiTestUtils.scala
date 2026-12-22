@@ -105,8 +105,9 @@ object ScafiTestUtils {
       parameters: Map[String, Any] = Map.empty
   ): (Boolean, List[String], Option[String]) =
     simulate(program, timeout, parameters) match {
-      case Left(errors) => (true, errors, None)
-      case Right(trace) => (trace.failed, trace.notes, Some(plotNodePositions(trace.positions)))
+      case Left(errors)                 => (true, errors, None)
+      case Right(trace) if trace.failed => (true, trace.notes, None)
+      case Right(trace)                 => (false, trace.notes, Some(plotNodePositions(trace.positions)))
     }
 
   /** Compiles `program` in a package of its own and simulates it with the scenario `parameters` and the YAML fragments
@@ -195,16 +196,17 @@ object ScafiTestUtils {
         simulation.run()
       } finally stopper.cancel(false)
 
-      val positions = loadCsvFromSimulation(exportDir)
+      val error     = Option(simulation.getError.getOrNull)
+      val positions = if (error.isDefined) Map.empty else loadCsvFromSimulation(exportDir)
       logger.info(s"Simulation completed. Loaded positions for ${positions.size} timestamps.")
       logger.debug(s"Positions data: $positions")
 
-      val errors  = Option(simulation.getError.getOrNull).toList.map(e => s"Simulation error: ${e.getMessage}")
+      val errors  = error.toList.map(e => s"Simulation error: ${e.getMessage}")
       val stopped = Option.when(timedOut.get)(
         s"Simulation stopped by the ${timeout.toSeconds} s timeout at time ${simulation.getTime.getCurrent}: " +
           "the plot shows the run up to there"
       )
-      Trace(positions, simulation.getError.isSome, errors ++ stopped)
+      Trace(positions, error.isDefined, errors ++ stopped)
     } finally {
       ResourceLoader.getClassLoader.asInstanceOf[URLClassLoader].close()
       ResourceLoader.setDefault()
@@ -304,8 +306,7 @@ object ScafiTestUtils {
       .linesIterator
       .filterNot(_.startsWith("#"))
       .mkString("\n")
-    val sanitizedFile = Files.writeString(csvFile, sanitizedContent)
-    Using.resource(CSVReader.open(sanitizedFile.toFile))(_.iterator.map(snapshot).toMap)
+    Using.resource(CSVReader.open(new StringReader(sanitizedContent)))(_.iterator.map(snapshot).toMap)
   }
 
   private def snapshot(row: Seq[String]): (Double, NodePosition.NodesPositions) = {

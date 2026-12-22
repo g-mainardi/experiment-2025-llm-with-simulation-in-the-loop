@@ -38,7 +38,8 @@ object SimulationProbe {
     checkConvergence()
     checkEvaluate()
     val source = Files.readString(Paths.get(args(0)))
-    val out    = args.lift(1).map(Paths.get(_)).getOrElse(Files.createTempDirectory("probe-evidence"))
+    checkFailedSimulation(source)
+    val out = args.lift(1).map(Paths.get(_)).getOrElse(Files.createTempDirectory("probe-evidence"))
     Files.createDirectories(out)
     // The scenario sets the radius molecule, so the default in the source has no effect: change the formula instead
     val bigRadius = source.replace("* radius", "* 2.0")
@@ -209,6 +210,17 @@ object SimulationProbe {
         slotEmpty.get("spacing").asDouble() == 0.4 &&
         slotEmpty.get("criterion").has("maxHausdorff")
     )
+  }
+
+  private def checkFailedSimulation(source: String): Unit = {
+    val failing = mutant(
+      source,
+      "class CircleFormation extends ShapeFormation() {",
+      """class CircleFormation extends ShapeFormation() {
+        |  override def main(): Actuation = throw new RuntimeException("probe runtime failure")""".stripMargin
+    )
+    val (failed, errors, plot) = ScafiTestUtils.simulateProgram(failing, 60.seconds)
+    assert(failed && plot.isEmpty && errors.exists(_.contains("probe runtime failure")), (failed, errors, plot))
   }
 
   /** Calls the tool code and saves the returned PNG; returns the PNG SHA-256 hash on success. */
