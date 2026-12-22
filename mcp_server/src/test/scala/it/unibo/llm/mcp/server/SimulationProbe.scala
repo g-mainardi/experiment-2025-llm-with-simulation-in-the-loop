@@ -38,8 +38,7 @@ object SimulationProbe {
     checkConvergence()
     checkEvaluate()
     val source = Files.readString(Paths.get(args(0)))
-    checkFailedSimulation(source)
-    val out = args.lift(1).map(Paths.get(_)).getOrElse(Files.createTempDirectory("probe-evidence"))
+    val out    = args.lift(1).map(Paths.get(_)).getOrElse(Files.createTempDirectory("probe-evidence"))
     Files.createDirectories(out)
     // The scenario sets the radius molecule, so the default in the source has no effect: change the formula instead
     val bigRadius = source.replace("* radius", "* 2.0")
@@ -86,6 +85,7 @@ object SimulationProbe {
     )
     val decoyed =
       viaTool("B6 class in a comment and a string, ShapeFormation redefined", decoys, out.resolve("plot-decoys.png"))
+    checkFailedSimulation(source)
 
     println(
       s"\n== C. Oracle on the tool pipeline: seed $ProbeSeed, jitter ${FormationOracle.Jitter}, " +
