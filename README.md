@@ -61,7 +61,7 @@ To judge whether the final program of each run really forms the circle, run `./m
 
 Before a feedback comparison, `./mill exp.preview` writes a local page that shows the prompt and the tools each cell sends to the model, estimates the model requests from the runs in `runs/` (or in the directory given as argument), and gives the command to copy. It sends nothing to the model. The same page browses the completed runs, with the submitted code, the plots and the verdicts (see [Preview](docs/experiment.md#preview)).
 
-Run a feedback comparison with `./mill exp.matrix`. It loads `.env` and runs all registered tasks in four cells (`base-none`, `base-compile`, `base-simulate`, `base-full`), with 5 repetitions and up to four agents in parallel. Start the MCP server separately for cells that use tools. To choose a directory, tasks, cells, repetition count and parallelism, for example:
+Run a feedback comparison with `./mill exp.matrix`. It loads `.env` and runs all registered tasks in four cells (`base-none`, `base-compile`, `base-simulate`, `base-full`), with 5 repetitions and up to eight agents in parallel. Start the MCP server separately for cells that use tools. To choose a directory, tasks, cells, repetition count and parallelism, for example:
 
 ```bash
 ./mill exp.matrix runs/control -k 1 --jobs 2 --tasks circle-control --cells base-none,base-full

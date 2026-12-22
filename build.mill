@@ -79,7 +79,7 @@ object exp extends Common {
 
   // Shared with the preview, which starts from the same selection
   private val defaultK     = 5
-  private val defaultJobs  = 4
+  private val defaultJobs  = 8
   private val defaultCells = "base-none,base-compile,base-simulate,base-full"
 
   def matrix(
