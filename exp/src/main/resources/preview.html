@@ -66,6 +66,13 @@
     padding: .75rem; margin: .4rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   pre.scroll { max-height: 32rem; overflow: auto; }
   pre div { min-height: 1.45em; }
+  .parts { display: grid; grid-template-columns: max-content minmax(0, 1fr); }
+  .parts > span { justify-self: start; align-self: start; margin-right: 1rem; color: var(--muted); user-select: none; }
+  .parts > .part { border-left: 3px solid var(--accent); padding-left: .75rem; }
+  .parts > .gap { grid-column: 1 / -1; }
+  @media (max-width: 50rem) {
+    .parts { display: block; }
+  }
   .added { background: var(--added); }
   .removed { background: var(--removed); }
 
@@ -395,6 +402,12 @@ function diffView(before, after) {
       : i === 0 || near[i - 1] ? [h("div", { className: "muted" }, "\u2026")] : []))
 }
 
+/** The parts of a prompt, each beside the name of its file. */
+const promptView = parts => h("pre", { className: "parts" }, parts.map(({ file, text }, i) => [
+  i ? h("div", { className: "gap" }, "\n") : null,
+  h("span", { tip: file + (file.includes("/tasks/") ? ". The line before the program comes from Tasks.scala." : "") }, file.split("/").at(-1)),
+  h("div", { className: "part" }, text)]))
+
 function showRequest() {
   const requests = data.requests[$("task").value], other = $("other").value
   const cell = data.cells.find(({ prompt, condition }) => prompt === $("prompt").value && condition === $("condition").value).name
@@ -419,7 +432,7 @@ function showRequest() {
     }
     if (names.length) parts.push(toolsLink)
   } else {
-    parts.push(h("h3", {}, "Prompt"), h("pre", {}, promptOf(request)), h("h3", {}, "Tools"))
+    parts.push(h("h3", {}, "Prompt"), promptView(data.promptParts[$("task").value][cell]), h("h3", {}, "Tools"))
     if (tools.length) parts.push(h("ul", {}, tools.map(tool => h("li", {}, h("code", {}, tool.name)))), toolsLink)
     else parts.push(h("p", {}, "No tools: the model answers in one request."))
     parts.push(fold("Raw request to Gemini", pretty(request)))

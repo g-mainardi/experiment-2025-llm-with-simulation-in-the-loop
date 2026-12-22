@@ -21,6 +21,8 @@ class PreviewTest {
     val sent = Preview.request(task, cell, "http://localhost:1/mcp")
     val text = sent.path("contents").path(0).path("parts").path(0).path("text").asText()
     assert(text == task.fullPrompt(cell.pieces, cell.condition))
+    val files = task.promptParts(cell.pieces, cell.condition).map((file, _) => file)
+    assert(files.head == "prompts/circle-goal.txt" && files.last == "tasks/circle-control.scala.txt", files)
     assert(sent.path("tools").isEmpty, sent)
   }
 

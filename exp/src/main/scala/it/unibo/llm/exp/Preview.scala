@@ -204,7 +204,18 @@ object Preview {
       "tasks"         -> Tasks.all.map(task => Map("id" -> task.id, "description" -> task.description)),
       "cells"         -> Matrix.Cells.map(c => Map("name" -> c.name, "condition" -> c.condition, "pieces" -> c.pieces)),
       "requests"      -> requests,
-      "costs"         -> Tasks.all
+      "promptParts"   -> Tasks.all
+        .map(task =>
+          task.id -> Matrix.Cells
+            .map(cell =>
+              cell.name -> task.promptParts(cell.pieces, cell.condition).map { (file, text) =>
+                Map("file" -> s"simulation_agent/src/main/resources/$file", "text" -> text)
+              }
+            )
+            .toMap
+        )
+        .toMap,
+      "costs" -> Tasks.all
         .map(task =>
           task.id -> Matrix.Cells.map { cell =>
             val total = cost(done, task.id, cell)

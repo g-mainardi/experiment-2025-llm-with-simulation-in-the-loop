@@ -20,12 +20,20 @@ final case class Task(id: String, description: String, goal: String, startingPro
     * introduces it. With pieces it doesn't depend on the condition. Without pieces and with simulation it is the
     * original prompt of the upstream repository, whose line asks to simulate the program.
     */
-  def fullPrompt(pieces: List[String], condition: String): String = {
+  def fullPrompt(pieces: List[String], condition: String): String =
+    promptParts(pieces, condition).map((_, text) => text).mkString("\n\n")
+
+  /** The paragraphs of the prompt, each after the file in `resources/` it comes from. The line that introduces the
+    * starting program is the only text that is not in a file.
+    */
+  def promptParts(pieces: List[String], condition: String): List[(String, String)] = {
     val line =
       if (pieces.isEmpty && Set("simulate", "full")(condition)) "Run the simulation of this:"
       else "Here is the program:"
-    (pieces.map(name => Tasks.piece(if (name == Tasks.Goal) goal else name)) :::
-      startingProgram.toList.map(program => s"$line\n$program")).mkString("\n\n")
+    pieces
+      .map(name => if (name == Tasks.Goal) goal else name)
+      .map(name => Tasks.pieceFile(name) -> Tasks.piece(name)) :::
+      startingProgram.toList.map(program => Tasks.programFile(id) -> s"$line\n$program")
   }
 
 }
@@ -52,15 +60,19 @@ object Tasks {
     "circle-bug-absolute" ->
       "Starts from a program that leaves out the vector from each robot to the leader, so the robots spread out and never settle."
   ).map { (id, description) =>
-    Task(id, description, "circle-goal", Some(resource(s"tasks/$id.scala.txt").get), Target.Circle(0.6))
+    Task(id, description, "circle-goal", Some(resource(programFile(id)).get), Target.Circle(0.6))
   }
 
   def byId(id: String): Option[Task] = all.find(_.id == id)
 
-  def pieceExists(name: String): Boolean = name == Goal || resource(s"prompts/$name.txt").isDefined
+  def pieceExists(name: String): Boolean = name == Goal || resource(pieceFile(name)).isDefined
+
+  def pieceFile(name: String): String = s"prompts/$name.txt"
+
+  def programFile(id: String): String = s"tasks/$id.scala.txt"
 
   /** The text of `resources/prompts/<name>.txt`. */
-  def piece(name: String): String = resource(s"prompts/$name.txt").get.trim
+  def piece(name: String): String = resource(pieceFile(name)).get.trim
 
   private def resource(path: String): Option[String] =
     Option(getClass.getResourceAsStream(s"/$path")).map(stream =>
