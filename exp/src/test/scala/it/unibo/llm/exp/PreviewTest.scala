@@ -31,13 +31,15 @@ class PreviewTest {
     def record(task: String, requests: Int, start: Int) =
       s"""{"model":"${Matrix.Model}","task":"$task","pieces":[],"condition":"full","startedAt":"$start","outcome":"answered","inputTokens":10,"outputTokens":3,"modelRequests":$requests,"durationSeconds":1}"""
     val name = "bare-full--circle-control--r01"
-    List("logs", "pilot", "pending").foreach(sub => Files.createDirectory(dir.resolve(sub)))
+    List("logs", "pilot", "pending", "delivery").foreach(sub => Files.createDirectory(dir.resolve(sub)))
     Files.writeString(dir.resolve(s"$name.json"), record("circle-control", 4, 1))
     Files.writeString(dir.resolve("bare-full--circle-control--r02.json"), record("circle-control", 2, 2))
     Files.writeString(dir.resolve("bare-full--circle-bug-half--r01.json"), record("circle-bug-half", 9, 3))
     // A copy of the first record, and an attempt still being written
     Files.writeString(dir.resolve(s"pilot/$name.json"), record("circle-control", 4, 1))
     Files.writeString(dir.resolve(s"pending/$name.json"), "{")
+    // The copy of exp.delivery holds the program of the answer, not the one the matrix judged
+    Files.writeString(dir.resolve(s"delivery/$name.json"), record("circle-control", 4, 1))
     Files.writeString(
       dir.resolve(s"logs/$name.log"),
       """10:00:00.000 INFO  AgentTask - Calling compile_code

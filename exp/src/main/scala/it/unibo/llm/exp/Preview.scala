@@ -147,7 +147,9 @@ object Preview {
     */
   private[exp] case class Run(files: List[Path], record: JsonNode, calls: Option[List[Call]])
 
-  /** The runs recorded under `dir`, each counted once. */
+  /** The runs recorded under `dir`, each counted once, without the attempts still being written (`pending/`) and the
+    * copies in which `Delivery` puts another program (`delivery/`).
+    */
   private[exp] def runs(dir: Path): List[Run] = {
     val files =
       if (Files.isDirectory(dir))
@@ -157,7 +159,9 @@ object Preview {
       Some(file.resolveSibling("logs").resolve(file.getFileName.toString.stripSuffix(".json") + extension))
         .filter(Files.exists(_))
     files
-      .filter(file => file.toString.endsWith(".json") && file.getParent.getFileName.toString != "pending")
+      .filter(file =>
+        file.toString.endsWith(".json") && !Set("pending", "delivery")(file.getParent.getFileName.toString)
+      )
       .map(file => file -> json.readTree(file.toFile))
       .filter((_, record) => record.has("task") && record.has("modelRequests"))
       .sortBy((file, _) => (log(file, ".debug.log").isEmpty, log(file, ".log").isEmpty, file))
