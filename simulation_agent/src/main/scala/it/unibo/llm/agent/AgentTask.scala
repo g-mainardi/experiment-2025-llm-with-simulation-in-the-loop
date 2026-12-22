@@ -18,6 +18,7 @@ import dev.langchain4j.service.tool.ToolProvider
 import java.util.{List => JList}
 import java.util.{Map => JMap}
 import scala.jdk.CollectionConverters._
+import scala.util.Using
 
 trait Assistant {
 
@@ -73,18 +74,20 @@ class AgentTask(
       .logResponses(true)
       .logRequests(true)
       .build()
-    val mcpClient = new DefaultMcpClient.Builder()
-      .transport(transport)
-      .toolResultConverter(ImageToolResultConverter)
-      .build()
-    val tools = McpToolProvider.builder().mcpClients(mcpClient)
-    condition match {
-      case "compile"  => tools.filterToolNames("compile_code")
-      case "simulate" => tools.filterToolNames("simulate_code")
-      case _          => ()
+    Using.resource(
+      new DefaultMcpClient.Builder()
+        .transport(transport)
+        .toolResultConverter(ImageToolResultConverter)
+        .build()
+    ) { mcpClient =>
+      val tools = McpToolProvider.builder().mcpClients(mcpClient)
+      condition match {
+        case "compile"  => tools.filterToolNames("compile_code")
+        case "simulate" => tools.filterToolNames("simulate_code")
+        case _          => ()
+      }
+      assistant(Some(tools.build())).chat(prompt)
     }
-    try assistant(Some(tools.build())).chat(prompt)
-    finally mcpClient.close()
   }
 
   // AiServices runs the tool loop: model -> MCP tool -> tool result back to the model, until a final answer
@@ -110,7 +113,10 @@ class AgentTask(
     }
     .afterToolExecution { e =>
       // Tools run one at a time: this is the call the last beforeToolExecution added
-      recorded = recorded.init :+ recorded.last.copy(failed = e.hasFailed)
+      recorded = recorded match {
+        case init :+ last => init :+ last.copy(failed = e.hasFailed)
+        case empty        => empty
+      }
       val result = e.resultContents().asScala.map {
         case text: TextContent   => text.text()
         case image: ImageContent => s"<${image.image().mimeType()} image>"
