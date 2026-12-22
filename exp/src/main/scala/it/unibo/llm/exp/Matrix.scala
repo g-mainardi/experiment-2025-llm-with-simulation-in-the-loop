@@ -22,10 +22,8 @@ object Matrix {
     case prompt :: condition :: Nil if Tasks.Conditions.contains(condition) =>
       val pieces = prompt match {
         case "bare" => Nil
-        // The same pieces for both: the cells differ only in whether the model has compile_code
-        case "base" if Set("simulate", "full")(condition) =>
-          List("goal", "procedure-full", "scala3", "parameters", "classpath", "api", "simulate-first", "stop")
-        case "base" => List("goal", s"procedure-$condition", "scala3", "classpath", "api")
+        // The same prompt for every condition: the cells differ only in the tools the model has
+        case "base" => List("goal", "scala3", "classpath", "api", "procedure")
         case _      => throw IllegalArgumentException(s"Unknown prompt in cell $name (expected base or bare)")
       }
       Cell(name, condition, pieces)

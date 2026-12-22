@@ -19,14 +19,23 @@ class MatrixTest {
     assert(started.toList == List(1 -> "a", 1 -> "b", 1 -> "c", 2 -> "c"), started)
   }
 
-  // base-simulate against base-full measures the missing compile_code only if the model reads the same prompt, and the
-  // prompt must not name a tool the model doesn't have
-  @Test def simulatePromptIsTheFullOneAndNamesNoCompiler(): Unit = {
-    val List(simulate, full) = List("base-simulate", "base-full").map(Matrix.cell)
+  // The cells measure the feedback only if the tools are all that changes, and a prompt shared by all the conditions
+  // must not name a tool that some of them don't give
+  @Test def baseCellsShareOnePromptThatNamesNoTool(): Unit =
     Tasks.all.foreach { task =>
-      val prompt = task.fullPrompt(simulate.pieces, simulate.condition)
-      assert(prompt == task.fullPrompt(full.pieces, full.condition), task.id)
-      assert(prompt.contains("simulate_code") && !prompt.contains("compile_code"), task.id)
+      val prompts = Tasks.Conditions.map { condition =>
+        val cell = Matrix.cell(s"base-$condition")
+        task.fullPrompt(cell.pieces, cell.condition)
+      }
+      assert(prompts.distinct.size == 1, task.id)
+      assert(List("compile_code", "simulate_code").forall(!prompts.head.contains(_)), task.id)
+    }
+
+  @Test def bareFullIsTheOriginalPrompt(): Unit = {
+    val cell = Matrix.cell("bare-full")
+    Tasks.all.foreach { task =>
+      val prompt = task.fullPrompt(cell.pieces, cell.condition)
+      assert(prompt == s"Run the simulation of this:\n${task.startingProgram.get}", task.id)
     }
   }
 

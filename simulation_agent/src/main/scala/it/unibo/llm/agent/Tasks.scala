@@ -15,12 +15,14 @@ enum Target {
   */
 final case class Task(id: String, goal: String, startingProgram: Option[String], target: Target) {
 
-  /** The prompt sent to the model: the given pieces, one paragraph each, then the starting program after the line of
-    * the original prompt. Without pieces and with simulation it is the original prompt of the upstream repository;
-    * without `simulate_code` the line only introduces the program, since the model can't run it.
+  /** The prompt sent to the model: the given pieces, one paragraph each, then the starting program after a line that
+    * introduces it. With pieces it doesn't depend on the condition. Without pieces and with simulation it is the
+    * original prompt of the upstream repository, whose line asks to simulate the program.
     */
   def fullPrompt(pieces: List[String], condition: String): String = {
-    val line = if (Set("simulate", "full")(condition)) "Run the simulation of this:" else "Here is the program:"
+    val line =
+      if (pieces.isEmpty && Set("simulate", "full")(condition)) "Run the simulation of this:"
+      else "Here is the program:"
     (pieces.map(name => Tasks.piece(if (name == Tasks.Goal) goal else name)) :::
       startingProgram.toList.map(program => s"$line\n$program")).mkString("\n\n")
   }
