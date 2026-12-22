@@ -74,7 +74,7 @@ object Summary {
 
     private val requests = mean(totals.requests, 2)
 
-    def csv(baseFull: Option[Row]): String = {
+    def csv(baseFull: Option[Row], counts: List[Option[(Int, Int)]]): String = {
       val budget   = baseFull.filter(_ => cell == "base-none" && task != "all").map(_.requests)
       val baseline = budget.map(n => rounded(1 - math.pow(1 - success.toDouble, n.toDouble), 3))
       List(
@@ -99,6 +99,7 @@ object Summary {
         budget.getOrElse(""),
         baseline.mkString
       )
+        .concat(counts.map(count => seeds.count(_ == count)))
         .map(_.toString)
         .map { field =>
           if (field.exists(",\"\r\n".contains(_))) "\"" + field.replace("\"", "\"\"") + "\"" else field
@@ -107,6 +108,10 @@ object Summary {
     }
 
   }
+
+  /** Every count of passed seeds the rows can have, as in `Row.seeds`, then None for the runs that were not judged. */
+  def seedCounts(rows: List[Row]): List[Option[(Int, Int)]] =
+    rows.flatMap(_.seeds).flatten.map(_._2).distinct.sorted.flatMap(n => (0 to n).map(i => Some(i -> n))) :+ None
 
   /** The rows followed by one `all` row per cell over every task, when there is more than one task. */
   def withAll(rows: List[Row]): List[Row] =
@@ -125,8 +130,12 @@ object Summary {
     val rows    = (groups ++ entries.groupMap(_._2)(_._3).map((c, rs) => Row("all", c, rs)))
       .sortBy(r => (r.task == "all", r.task, ordered.indexOf(r.cell)))
     val full = rows.filter(_.cell == "base-full").map(r => r.task -> r).toMap
-    val csv  = (header :: rows.map(r => r.csv(full.get(r.task)))).mkString("", "\r\n", "\r\n")
-    val tmp  = Files.createTempFile(dir, ".summary-", ".tmp")
+    // The columns of the seeds come last, so the ones before them keep the position they have in older summaries
+    val counts  = seedCounts(rows)
+    val columns =
+      header + counts.map(_.fold(",notJudged")((passed, simulated) => s",seeds${passed}of$simulated")).mkString
+    val csv = (columns :: rows.map(r => r.csv(full.get(r.task), counts))).mkString("", "\r\n", "\r\n")
+    val tmp = Files.createTempFile(dir, ".summary-", ".tmp")
     try {
       Files.writeString(tmp, csv)
       Files.move(tmp, dir.resolve("summary.csv"), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)

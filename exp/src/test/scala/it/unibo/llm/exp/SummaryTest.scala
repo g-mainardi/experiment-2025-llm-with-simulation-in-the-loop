@@ -25,7 +25,7 @@ class SummaryTest {
     val csv  = Files.readString(dir.resolve("summary.csv"))
     assert(
       csv.linesIterator.drop(1).toList == List("circle-control", "all").map(task =>
-        s"$task,bare-none,1,1,1,0,1,0,1,2,0,0,10,3,2,10,3,2.5,,"
+        s"$task,bare-none,1,1,1,0,1,0,1,2,0,0,10,3,2,10,3,2.5,,,1"
       )
     )
     assert(List("success.png", "cost.png").forall(name => Files.size(dir.resolve(name)) > 0))
@@ -70,8 +70,8 @@ class SummaryTest {
     val rows = Summary.write(dir)
     val csv  = Files.readString(dir.resolve("summary.csv")).linesIterator.toList
     // circle-control base-none has p = 0.5 and base-full has N = 3 => 1 - 0.5^3 = 0.875
-    assert(csv.contains("circle-control,base-none,2,1,0.5,2,0,0,0,1,0,0,100,20,2,200,40,1.5,3,0.875"))
-    assert(csv.contains("all,base-none,3,1,0.333,3,0,0,0,1,0,0,100,20,3,300,60,1.5,,"))
+    assert(csv.contains("circle-control,base-none,2,1,0.5,2,0,0,0,1,0,0,100,20,2,200,40,1.5,3,0.875,2"))
+    assert(csv.contains("all,base-none,3,1,0.333,3,0,0,0,1,0,0,100,20,3,300,60,1.5,,,3"))
 
     Report.write(
       dir,
@@ -120,6 +120,9 @@ class SummaryTest {
     write(5, """{"passed":false,"reason":"seed 1: Simulation error","seeds":[{"passed":true}]}""")
     write(6, """{"passed":false,"reason":"no final program","seeds":[]}""")
     Report.write(dir, "runs/test", 6, 1, List("circle-control"), List("base-none"), Summary.write(dir))
+    val csv = Files.readString(dir.resolve("summary.csv")).linesIterator.toList
+    assert(csv.head.endsWith(",olaussonPassAtN,seeds0of3,seeds1of3,seeds2of3,seeds3of3,notJudged"))
+    assert(csv.tail.forall(_.endsWith(",1,0,1,2,2")))
     val content = Files.readString(dir.resolve("README.md"))
     assert(content.contains("| Task | Cell | 0/3 | 1/3 | 2/3 | 3/3 | Not judged |"))
     assert(

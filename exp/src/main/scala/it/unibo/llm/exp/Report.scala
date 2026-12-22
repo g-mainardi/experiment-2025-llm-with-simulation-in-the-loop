@@ -65,9 +65,7 @@ object Report {
         val (lo, hi) = wilson(row.passed, row.n)
         s"| ${row.task} | ${row.cell} | ${row.passed}/${row.n} | ${percent(row.passed.toDouble / row.n)} | ${percent(lo)}–${percent(hi)} |"
       }
-      // One column per possible count of passed seeds, then the runs that could not be judged
-      val seedCounts: List[Option[(Int, Int)]] =
-        rows.flatMap(_.seeds).flatten.map(_._2).distinct.sorted.flatMap(n => (0 to n).map(i => Some(i -> n))) :+ None
+      val seedCounts  = Summary.seedCounts(rows)
       val seedColumns = seedCounts.map(_.fold("Not judged")((passed, simulated) => s"$passed/$simulated"))
       val seedRows    = allRows.map { row =>
         s"| ${row.task} | ${row.cell} | ${seedCounts.map(count => row.seeds.count(_ == count)).mkString(" | ")} |"

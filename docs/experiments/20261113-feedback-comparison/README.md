@@ -52,7 +52,7 @@ scripts/matrix.sh runs/matrix-20261113 10                      # at 53f11d8
 python3 scripts/summary.py runs/matrix-20261113
 ```
 
-`./mill exp.summary` on `master` writes the same `summary.csv`, byte for byte, and draws the plots below.
+`./mill exp.summary` writes the same `summary.csv`, byte for byte, up to `1b6895e`, and draws the plots below. Later versions add columns at the end of the file with the runs by seeds passed.
 
 ## Results
 
