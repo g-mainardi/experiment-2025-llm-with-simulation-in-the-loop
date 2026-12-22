@@ -112,7 +112,7 @@ class ScafiMcpServer {
   private def textResult(text: String, isError: Boolean): CallToolResult =
     CallToolResult.builder().addTextContent(text).isError(isError).build()
 
-  def initialize(): Unit = {
+  def initialize(port: Int): Unit = {
     logger.info("Starting ScaFi MCP Server...")
     val mcpServer = McpServer
       .async(transport)
@@ -126,12 +126,12 @@ class ScafiMcpServer {
     val serverletHolder = new ServletHolder(transport)
     contextHandler.addServlet(serverletHolder, "/*")
 
-    val server = new Server(8080)
+    val server = new Server(port)
     server.setHandler(contextHandler)
 
     try {
       server.start()
-      logger.info("ScaFi MCP Server started on port 8080")
+      logger.info(s"ScaFi MCP Server started on port $port")
       Runtime.getRuntime.addShutdownHook(new Thread(() => {
         try {
           mcpServer.close()
