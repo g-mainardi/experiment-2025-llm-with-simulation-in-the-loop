@@ -2,12 +2,18 @@ package it.unibo.llm.mcp.server
 
 import it.unibo.llm.mcp.server.utils.NodePosition
 import it.unibo.llm.mcp.server.utils.ScafiTestUtils
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.databind.node.ObjectNode
 
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.security.MessageDigest
 import java.util.Base64
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import scala.concurrent.duration._
 
 /** Measures the `simulate_code` pipeline, checks which code is actually simulated and prints the circle metrics of the
@@ -30,6 +36,7 @@ object SimulationProbe {
 
   def main(args: Array[String]): Unit = {
     checkConvergence()
+    checkEvaluate()
     val source = Files.readString(Paths.get(args(0)))
     val out    = args.lift(1).map(Paths.get(_)).getOrElse(Files.createTempDirectory("probe-evidence"))
     Files.createDirectories(out)
@@ -128,6 +135,80 @@ object SimulationProbe {
     check(List(1.0, 1.0), Some(0.0))
     check(List(1.0, 2.0), None)
     check(List(1.0, 2.0, 1.25, 1.0), Some(20.0))
+  }
+
+  private def checkEvaluate(): Unit = {
+    val json = JsonMapper.builder().build()
+    val dir  = Files.createTempDirectory("probe-evaluate-")
+    assert(Evaluate.parseArgs(Array(dir.toString, "--force", "--threads=1")).contains((dir, true, Some(1))))
+    assert(Evaluate.parseArgs(Array(dir.toString, "--threads=2", "--threads=bad")).isEmpty)
+    assert(Evaluate.parseArgs(Array(dir.toString, "--threads=0")).isEmpty)
+    assert(Evaluate.parseArgs(Array(dir.toString, "--unknown")).isEmpty)
+
+    def seedNode(seed: Int, passed: Boolean): ObjectNode =
+      json.createObjectNode().put("seed", seed).put("passed", passed)
+    def done(result: Either[List[String], ObjectNode]): Evaluate.Run = CompletableFuture.completedFuture(result)
+
+    val allPassed = Evaluate.collect(
+      json.createObjectNode().put("passed", false).putNull("reason"),
+      List(0 -> done(Right(seedNode(0, passed = true))), 1 -> done(Right(seedNode(1, passed = true))))
+    )
+    assert(allPassed.get("passed").asBoolean() && allPassed.get("reason").isNull && allPassed.get("seeds").size == 2)
+
+    val oneFailed = Evaluate.collect(
+      json.createObjectNode().put("passed", false).putNull("reason"),
+      List(0 -> done(Right(seedNode(0, passed = true))), 1 -> done(Right(seedNode(1, passed = false))))
+    )
+    assert(!oneFailed.get("passed").asBoolean() && oneFailed.get("reason").isNull && oneFailed.get("seeds").size == 2)
+
+    val cancelled = new AtomicBoolean(false)
+    val untouched = new Future[Either[List[String], ObjectNode]] {
+      override def cancel(mayInterruptIfRunning: Boolean): Boolean                      = { cancelled.set(true); true }
+      override def isCancelled: Boolean                                                 = cancelled.get()
+      override def isDone: Boolean                                                      = cancelled.get()
+      override def get(): Either[List[String], ObjectNode]                              = throw new AssertionError("later seed awaited")
+      override def get(timeout: Long, unit: TimeUnit): Either[List[String], ObjectNode] = get()
+    }
+    val errored = Evaluate.collect(
+      json.createObjectNode().put("passed", false).putNull("reason"),
+      List(0 -> done(Right(seedNode(0, passed = true))), 1 -> done(Left(List("boom"))), 2 -> untouched)
+    )
+    assert(
+      !errored.get("passed").asBoolean() &&
+        errored.get("reason").asString() == "seed 1: boom" &&
+        errored.get("seeds").size == 1 &&
+        cancelled.get()
+    )
+
+    // Records without simulations: legacy evaluation missing `reason`, unsupported shape before missing program, circle & slot
+    Files.writeString(
+      dir.resolve("legacy.json"),
+      """{"target":{"shape":"circle","radius":0.6},"finalProgram":null,"evaluation":{"passed":true}}"""
+    )
+    Files.writeString(
+      dir.resolve("unsupported.json"),
+      """{"target":{"shape":"triangle","spacing":0.4},"finalProgram":null}"""
+    )
+    Files.writeString(
+      dir.resolve("circle-empty.json"),
+      """{"target":{"shape":"circle","radius":0.6},"finalProgram":null}"""
+    )
+    Files.writeString(
+      dir.resolve("slot-empty.json"),
+      """{"target":{"shape":"line","spacing":0.4},"finalProgram":null}"""
+    )
+    Evaluate.main(Array(dir.toString, "--threads=1"))
+    val unsupported = json.readTree(dir.resolve("unsupported.json").toFile).get("evaluation")
+    assert(unsupported.get("reason").asString() == "unsupported target shape triangle")
+    assert(unsupported.get("radius").asDouble() == 0.4 && unsupported.get("criterion").has("maxRmse"))
+    val circleEmpty = json.readTree(dir.resolve("circle-empty.json").toFile).get("evaluation")
+    assert(circleEmpty.get("reason").asString() == "no final program" && circleEmpty.get("radius").asDouble() == 0.6)
+    val slotEmpty = json.readTree(dir.resolve("slot-empty.json").toFile).get("evaluation")
+    assert(
+      slotEmpty.get("reason").asString() == "no final program" &&
+        slotEmpty.get("spacing").asDouble() == 0.4 &&
+        slotEmpty.get("criterion").has("maxHausdorff")
+    )
   }
 
   /** Calls the tool code and saves the returned PNG; returns the PNG SHA-256 hash on success. */
