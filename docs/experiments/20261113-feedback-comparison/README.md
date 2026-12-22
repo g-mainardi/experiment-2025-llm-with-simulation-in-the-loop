@@ -112,7 +112,9 @@ Per cell: `base-none` 40 requests (about 900 input tokens per run), `base-compil
 
 ### 2026-11-26: the bare prompt and `compile` against `none`
 
-Two checks on the records and logs of this experiment, with no new runs. In both cases the harness does what it should: `finalProgram` matches the program of the last tool call and the one in the answer, the plot reaches the model as an image (`<image/png image>` in the logs), and the prompt pieces are those of the cell. The differences come from the behavior of the model.
+Two checks on the records and logs of this experiment, with no new runs. In both cases the harness does what it should: `finalProgram` is the program of the last simulation, or of the last compilation in a run that never simulates, the plot reaches the model as an image (`<image/png image>` in the logs), and the prompt pieces are those of the cell. The differences come from the behavior of the model.
+
+Corrected on 2026-12-22: this paragraph said that `finalProgram` always matches the last tool call and the program in the answer, which is not true. `base-full--circle-bug-maxby--r01`, `r05` and `r10` simulate the starting program with `maxBy`, then compile a version with `minBy` and deliver it: the judged program fails, the one in the answer passes. [`./mill exp.delivery`](../../experiment.md#feedback-comparison) on the published records finds, in the 80 runs of `base-compile` and `base-full`, 9 answers with a program that differs from the judged one, 4 answers without a program and one run without an answer. On the delivered programs the passed runs of `base-none`, `base-compile` and `base-full` would still be 16, 9 and 33 out of 40, with 3 lost and 3 gained in `base-full`. `bare-full` does not compare: its prompt does not ask to report the program, and 36 answers out of 40 have none. The verdicts and the results of this report stay those of `finalProgram`.
 
 **Bare prompt (`bare-full`): 0/30 on the bugs is expected.**
 
