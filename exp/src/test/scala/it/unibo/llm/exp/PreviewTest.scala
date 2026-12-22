@@ -63,9 +63,10 @@ class PreviewTest {
     )
     val runs = Preview.runs(dir)
     assert(runs.size == 3, runs)
+    val copied = runs.find(_.files.size > 1)
+    assert(copied.map(_.files).contains(List(dir.resolve(s"$name.json"), dir.resolve(s"pilot/$name.json"))), runs)
     assert(
-      runs
-        .find(_.file.endsWith(s"$name.json"))
+      copied
         .flatMap(_.calls)
         .contains(
           List(

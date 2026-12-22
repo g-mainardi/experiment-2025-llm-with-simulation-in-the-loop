@@ -142,10 +142,12 @@ object Preview {
         .toList
     }
 
-  /** A run already done; without logs the calls are unknown. */
-  private[exp] case class Run(file: Path, record: JsonNode, calls: Option[List[Call]])
+  /** A run already done, with every copy of its record (e.g. the trials put in `pilot/`), those with logs first;
+    * without logs the calls are unknown.
+    */
+  private[exp] case class Run(files: List[Path], record: JsonNode, calls: Option[List[Call]])
 
-  /** The runs recorded under `dir`, copies of a record (e.g. the trials put in `pilot/`) counted once. */
+  /** The runs recorded under `dir`, each counted once. */
   private[exp] def runs(dir: Path): List[Run] = {
     val files =
       if (Files.isDirectory(dir))
@@ -159,12 +161,15 @@ object Preview {
       .map(file => file -> json.readTree(file.toFile))
       .filter((_, record) => record.has("task") && record.has("modelRequests"))
       .sortBy((file, _) => (log(file, ".debug.log").isEmpty, log(file, ".log").isEmpty, file))
-      .distinctBy((file, record) => Option(record.get("startedAt")).getOrElse(file))
-      .sortBy(_._1)
-      .map { (file, record) =>
-        val images = log(file, ".debug.log").fold(Nil)(plots)
-        Run(file, record, log(file, ".log").map(path => calls(Files.readString(path), images)))
+      .groupBy((file, record) => Option(record.get("startedAt")).getOrElse(file))
+      .values
+      .toList
+      .map { copies =>
+        val (file, record) = copies.head
+        val images         = log(file, ".debug.log").fold(Nil)(plots)
+        Run(copies.map(_._1), record, log(file, ".log").map(path => calls(Files.readString(path), images)))
       }
+      .sortBy(_.files.head)
   }
 
   /** The cost of the runs already done with the model, task, tools and prompt pieces of a cell. */
@@ -222,7 +227,7 @@ object Preview {
             "plots"     -> call.plots
           )
         })
-        Map("file" -> dir.relativize(run.file).toString, "record" -> run.record, "calls" -> calls.orNull)
+        Map("files" -> run.files.map(dir.relativize(_).toString), "record" -> run.record, "calls" -> calls.orNull)
       }
     )
     val page = Path.of(output, "index.html")

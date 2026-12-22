@@ -7,99 +7,176 @@
 <style>
   :root {
     color-scheme: light dark;
-    --line: light-dark(#d5d9e0, #3a3f4a);
-    --soft: light-dark(#f5f6f8, #1f2229);
+    --page: light-dark(#f6f7f9, #121317);
+    --card: light-dark(#fff, #1a1c22);
+    --ink: light-dark(#14161a, #eceef2);
     --muted: light-dark(#5b6270, #a2a9b8);
+    --line: light-dark(#d5d9e0, #353a45);
+    --soft: light-dark(#f1f3f6, #22252d);
+    --accent: light-dark(#2370cd, #6aabf1);
+    --on-accent: light-dark(#fff, #0b0b0b);
     --good: light-dark(#116329, #6fd08c);
     --bad: light-dark(#a40e26, #ff8f8f);
     --added: light-dark(#dafbe1, #12381f);
     --removed: light-dark(#ffebe9, #4a1a1d);
   }
-  body { font: 15px/1.5 system-ui, sans-serif; max-width: 72rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
-  h1 { font-size: 1.5rem; margin: 0; }
-  nav { display: flex; gap: .25rem; margin: 1.25rem 0 0; border-bottom: 1px solid var(--line); }
-  nav a { padding: .5rem 1rem; color: inherit; text-decoration: none; border-bottom: 3px solid transparent; }
-  nav a:hover { background: var(--soft); }
-  nav a[aria-current] { font-weight: 600; border-color: currentColor; }
-  h2 { font-size: 1.2rem; margin: 1.5rem 0 .75rem; }
-  h2 ~ h2 { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+  * { box-sizing: border-box; }
+  body { font: 15px/1.5 system-ui, sans-serif; background: var(--page); color: var(--ink); max-width: 76rem; margin: 0 auto;
+    padding: 1.5rem 1rem 4rem; }
+  h1 { font-size: 1.4rem; margin: 0; }
+  h2 { font-size: 1.15rem; margin: 0 0 .75rem; }
   h3 { font-size: 1rem; margin: 1.25rem 0 .4rem; }
   p { margin: .4rem 0; }
+  a { color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .muted { color: var(--muted); }
   .good { color: var(--good); }
   .bad { color: var(--bad); }
-  .row { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; margin: .75rem 0; }
-  fieldset { align-self: start; border: 1px solid var(--line); border-radius: 6px; margin: 0; }
-  fieldset label { display: block; }
+
+  nav { display: flex; flex-wrap: wrap; gap: .25rem; margin: 1rem 0 1.25rem; border-bottom: 1px solid var(--line); }
+  nav a { padding: .5rem 1rem; color: var(--muted); text-decoration: none; border-bottom: 3px solid transparent; }
+  nav a:hover { color: var(--ink); }
+  nav a[aria-current] { font-weight: 600; color: var(--ink); border-color: var(--accent); }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.25rem; margin: 0 0 1rem; }
+  .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr)); gap: 0 1rem; }
+  .row { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: end; margin: 0 0 .75rem; }
   .row > label { display: grid; gap: .2rem; }
-  input, select, button { font: inherit; }
-  input[type=number] { width: 5rem; }
-  #directory { width: 18rem; }
+
+  input, select, button { font: inherit; color: inherit; }
+  input:not([type=checkbox]), select, button { background: var(--card); border: 1px solid var(--line); border-radius: 6px;
+    padding: .3rem .6rem; }
+  input[type=checkbox] { accent-color: var(--accent); margin: 0; }
+  input[type=number] { width: 6rem; }
+  input:invalid { border-color: var(--bad); }
+  #directory { width: 14rem; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  fieldset { align-self: start; min-width: 0; border: 1px solid var(--line); border-radius: 8px; margin: 0; padding: .25rem .5rem .5rem; }
+  fieldset label { display: flex; gap: .5rem; align-items: center; padding: .15rem .4rem; border-radius: 5px; cursor: pointer; }
+  fieldset label:hover { background: var(--soft); }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: .75rem; margin: 0 0 .5rem; }
+  .tiles dt { color: var(--muted); font-size: .85rem; }
+  .tiles dd { margin: 0; font-size: 1.6rem; font-weight: 600; line-height: 1.2; }
+
   pre { font: 13px/1.45 ui-monospace, monospace; background: var(--soft); border: 1px solid var(--line); border-radius: 6px;
     padding: .75rem; margin: .4rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   pre.scroll { max-height: 32rem; overflow: auto; }
   pre div { min-height: 1.45em; }
   .added { background: var(--added); }
   .removed { background: var(--removed); }
+
   .table { overflow-x: auto; }
   table { border-collapse: collapse; margin: .5rem 0; font-variant-numeric: tabular-nums; }
-  th, td { border: 1px solid var(--line); padding: .25rem .6rem; text-align: right; }
-  th:first-child, td:first-child { text-align: left; }
+  th, td { border: 1px solid var(--line); padding: .3rem .7rem; text-align: right; }
+  th { background: var(--soft); }
+  th:first-child, td:first-child, .text :is(th, td) { text-align: left; }
+  #overview :is(th, td) { white-space: nowrap; }
+  #overview td { padding: 0; }
+  #overview td:first-child { padding: .3rem .7rem; }
+  #overview td button { display: block; width: 100%; padding: .3rem .7rem; border: 0; border-radius: 0; text-align: right;
+    background: color-mix(in srgb, var(--accent) calc(var(--rate) * 45%), var(--card)); }
+  #overview td button[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: -2px; font-weight: 600; }
+
   details { margin: .4rem 0; }
   summary { cursor: pointer; }
-  #runs > details { border: 1px solid var(--line); border-radius: 6px; padding: .4rem .75rem; }
-  [data-tip] { cursor: help; }
-  [data-tip]:not(label), label[data-tip] > span { text-decoration: underline dotted var(--muted); text-underline-offset: .2em; }
-  #tip { position: fixed; z-index: 1; max-width: min(22rem, calc(100vw - 1rem)); box-sizing: border-box; padding: .5rem .75rem;
-    border-radius: 6px; background: light-dark(#1f2229, #eceef2); color: light-dark(#fff, #14161a); font-size: 14px;
-    pointer-events: none; }
-  img { display: block; max-width: 100%; margin: .4rem 0; background: #fff; }
+  #runs > details { background: var(--card); border: 1px solid var(--line); border-radius: 8px; margin: 0 0 .4rem; padding: 0 1rem; }
+  #runs > details[open] { padding-bottom: 1rem; }
+  #runs > details > summary { display: grid; grid-template-columns: 1rem 7rem 12rem 9rem 1fr 6.5rem 4.5rem; gap: .75rem; padding: .5rem 0;
+    font-variant-numeric: tabular-nums; }
+  #runs > details > summary::before { content: "\25B8"; color: var(--muted); }
+  #runs > details[open] > summary::before { content: "\25BE"; }
+  #runs > details > summary > :nth-last-child(-n + 2) { text-align: right; }
+  @media (max-width: 50rem) {
+    #runs > details > summary { display: flex; flex-wrap: wrap; gap: 0 .75rem; }
+  }
+  .call { border-left: 3px solid var(--line); padding-left: 1rem; margin: 1rem 0; }
+  .call h3 { margin-top: 0; }
+  img { display: block; width: 46rem; max-width: 100%; margin: .4rem 0; background: #fff; border: 1px solid var(--line); border-radius: 6px; }
+
+  [data-tip]:not(label, button) { cursor: help; }
+  [data-tip]:not(label, button), .row > label[data-tip] > span { text-decoration: underline dotted var(--muted); text-underline-offset: .2em; }
+  #tip { position: fixed; z-index: 1; max-width: min(22rem, calc(100vw - 1rem)); padding: .5rem .75rem; border-radius: 6px;
+    background: light-dark(#1f2229, #eceef2); color: light-dark(#fff, #14161a); font-size: 14px; pointer-events: none; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-<h1>Feedback matrix preview</h1>
+<h1>Feedback matrix</h1>
 <p id="about" class="muted"></p>
 
 <nav aria-label="Views">
   <a href="#new-matrix">New matrix</a>
+  <a href="#tools">Tools</a>
   <a href="#completed-runs">Completed runs</a>
 </nav>
 
 <main>
 <section id="new-matrix">
-<h2>Configure</h2>
-<div class="row">
-  <fieldset id="tasks"><legend data-tip="The program the agent starts from and has to bring to the goal. The model is never told whether it has a bug. Every task you select runs with every prompt and every set of tools you select.">Tasks</legend></fieldset>
-  <fieldset id="prompts"><legend data-tip="What the model reads together with the program. It changes how much the model knows, not what it can do. With both selected, every task runs with each of them.">Prompt</legend></fieldset>
-  <fieldset id="tools"><legend data-tip="What the model can use to check its program before the final answer. It changes the feedback, not the prompt. Each round of tool calls takes one more request to the model.">Tools</legend></fieldset>
+<div class="columns">
+  <div class="card">
+    <h2>What to run</h2>
+    <div class="row">
+      <fieldset id="pickTasks"><legend data-tip="The program the agent starts from and has to bring to the goal. The model is never told whether it has a bug. Every task you select runs with every prompt and every set of tools you select.">Tasks</legend></fieldset>
+      <fieldset id="pickPrompts"><legend data-tip="What the model reads together with the program. It changes how much the model knows, not what it can do. With both selected, every task runs with each of them.">Prompt</legend></fieldset>
+      <fieldset id="pickTools"><legend data-tip="What the model can use to check its program before the final answer. It changes the feedback, not the prompt. Each round of tool calls takes one more request to the model.">Tools</legend></fieldset>
+    </div>
+    <div class="row">
+      <label data-tip="How many times each task runs with the same prompt and tools (-k). The answers of the model vary: more repetitions make the success rate more precise and cost proportionally more requests."><span>Repetitions</span> <input id="k" type="number" min="1" required></label>
+      <label data-tip="How many runs go on at the same time (--jobs). It changes how long the matrix takes and how much it loads this computer and the per-minute quota of the model, not the number of requests."><span>Parallel agents</span> <input id="jobs" type="number" min="1" required></label>
+      <label data-tip="Where the matrix writes its records, logs and summary. In a directory already used, the runs it has are skipped: raise the repetitions to add new ones to them."><span>Directory</span> <input id="directory" required></label>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Cost and launch</h2>
+    <p id="invalid" class="bad" role="status"></p>
+    <div id="launch">
+      <dl id="tiles" class="tiles" aria-live="polite"></dl>
+      <p id="unknown" class="muted"></p>
+      <div id="server">
+        <h3>1. Start the MCP server in another terminal</h3>
+        <pre id="serverCommand">./mill mcp_server.assembly && java -jar out/mcp_server/assembly.dest/out.jar</pre>
+        <button type="button" data-copy="serverCommand">Copy</button>
+      </div>
+      <h3 id="matrixStep"></h3>
+      <pre id="command"></pre>
+      <button type="button" class="main" data-copy="command">Copy</button>
+    </div>
+  </div>
 </div>
-<div class="row">
-  <label data-tip="How many times each task runs with the same prompt and tools (-k). The answers of the model vary: more repetitions make the success rate more precise and cost proportionally more requests."><span>Repetitions</span> <input id="k" type="number" min="1" required></label>
-  <label data-tip="How many runs go on at the same time (--jobs). It changes how long the matrix takes and how much it loads this computer and the per-minute quota of the model, not the number of requests."><span>Parallel agents</span> <input id="jobs" type="number" min="1" required></label>
-  <label data-tip="Where the matrix writes its records, logs and summary. In a directory already used, the runs it has are skipped: raise the repetitions to add new ones to them."><span>Directory</span> <input id="directory" required></label>
+<div class="card" id="estimate">
+  <h2>Model requests per run</h2>
+  <p id="estimateSource" class="muted"></p>
+  <div id="estimateTable"></div>
 </div>
-<div id="estimate" aria-live="polite"></div>
-<h3>Command</h3>
-<pre id="command"></pre>
-<button id="copy" type="button">Copy command</button>
-<p id="server" class="muted"></p>
-
-<h2>What the model receives</h2>
-<div class="row">
-  <label data-tip="Changes the program at the end of the prompt."><span>Task</span> <select id="task"></select></label>
-  <label data-tip="base gives the goal and the context before the program, bare gives only the program."><span>Prompt</span> <select id="prompt"></select></label>
-  <label data-tip="Changes the tools declared in the request. The base prompt stays the same."><span>Tools</span> <select id="condition"></select></label>
-  <label data-tip="Shows only what changes from the cell chosen here, a prompt and its tools, to the one chosen on the left."><span>Compare with</span> <select id="other"></select></label>
+<div class="card">
+  <h2>What the model receives</h2>
+  <div class="row">
+    <label data-tip="Changes the program at the end of the prompt."><span>Task</span> <select id="task"></select></label>
+    <label data-tip="base gives the goal and the context before the program, bare gives only the program."><span>Prompt</span> <select id="prompt"></select></label>
+    <label data-tip="Changes the tools declared in the request. The base prompt stays the same."><span>Tools</span> <select id="condition"></select></label>
+    <label data-tip="Shows only what changes from the cell chosen here, a prompt and its tools, to the one chosen on the left."><span>Compare with</span> <select id="other"></select></label>
+  </div>
+  <div id="request"></div>
 </div>
-<div id="request"></div>
 </section>
 
+<section id="tools"></section>
+
 <section id="completed-runs">
-<h2>Completed runs</h2>
-<div class="row">
-  <label data-tip="Keeps the runs that started from this program."><span>Task</span> <select id="runTask"></select></label>
-  <label data-tip="Keeps the runs with this prompt and these tools, written as prompt-tools. A run launched outside a matrix has only its tools."><span>Cell</span> <select id="runCell"></select></label>
-  <label data-tip="Keeps the runs with this verdict. The oracle simulates the final program again after the run, from several initial layouts: passed means right on all of them. The model never sees it."><span>Verdict</span> <select id="runVerdict"></select></label>
+<div class="card">
+  <div class="row">
+    <label data-tip="Keeps the runs with a record in this folder. Runs of different experiments can have the same name with a different prompt, so it starts from the folder of the latest run."><span>Folder</span> <select id="runFolder"></select></label>
+    <label data-tip="Keeps the runs that started from this program."><span>Task</span> <select id="runTask"></select></label>
+    <label data-tip="Keeps the runs with this prompt and these tools, written as prompt-tools. A run launched outside a matrix has only its tools."><span>Cell</span> <select id="runCell"></select></label>
+    <label data-tip="Keeps the runs with this verdict. The oracle simulates the final program again after the run, from several initial layouts: passed means right on all of them. The model never sees it."><span>Verdict</span> <select id="runVerdict"></select></label>
+    <button id="clear" type="button">Clear filters</button>
+  </div>
+  <h2>Passed runs</h2>
+  <div id="overview"></div>
 </div>
 <p id="runCount" class="muted" aria-live="polite"></p>
 <div id="runs"></div>
@@ -118,15 +195,17 @@ const h = (tag, { tip, ...props }, ...children) => {
   if (tip) element.dataset.tip = tip
   // A label shows its explanation when its control has the focus, anything else needs a focus of its own
   if (tip && tag !== "label") element.tabIndex = 0
-  element.append(...children.flat().filter(child => child != null))
+  element.append(...children.flat(Infinity).filter(child => child != null))
   return element
 }
 const number = (value, digits = 0) => value.toLocaleString("en", { maximumFractionDigits: digits })
+const compact = value => value.toLocaleString("en", { notation: "compact", maximumSignificantDigits: 3 })
 const requestCount = value => `${number(value)} model request${value === 1 ? "" : "s"}`
 const options = (select, values) => select.replaceChildren(...values.map(v => h("option", { value: v }, v || "none")))
-const table = (head, rows) => h("div", { className: "table" }, h("table", {},
+const table = (head, rows, className = "") => h("div", { className: "table" }, h("table", { className },
   h("thead", {}, h("tr", {}, head.map(([text, tip]) => h("th", { scope: "col", tip }, text)))),
   h("tbody", {}, rows.map(row => h("tr", {}, row.map(cell => h("td", {}, cell)))))))
+const fold = (title, content) => h("details", {}, h("summary", {}, title), h("pre", { className: "scroll" }, content))
 
 // What each choice changes. The tasks bring their own description, from Tasks.scala
 const help = {
@@ -194,7 +273,7 @@ document.addEventListener("keydown", event => { if (event.key === "Escape") hide
 // Moving the focus with the keyboard can scroll the page
 addEventListener("scroll", placeTip, true)
 
-// The two views, chosen by the fragment of the URL so that the back button and links work
+// The views, chosen by the fragment of the URL so that the back button and links work
 function showView() {
   const views = [...document.querySelectorAll("main > section")]
   const current = views.find(view => "#" + view.id === location.hash) ?? views[0]
@@ -208,8 +287,13 @@ function showView() {
 addEventListener("hashchange", showView)
 showView()
 
-$("about").textContent = `${data.model}, at most ${data.maxRoundTrips} rounds of tool calls per run. ` +
-  `Prompts and tools from commit ${data.commit}, captured without sending anything to the model.`
+$("about").textContent = `${data.model}, at most ${data.maxRoundTrips} rounds of tool calls per run. Prompts and tools of commit ` +
+  `${data.commit.replace(/^(\w{7})\w+/, "$1")}, captured without sending anything to the model.`
+for (const button of document.querySelectorAll("[data-copy]")) button.addEventListener("click", async () => {
+  await navigator.clipboard.writeText($(button.dataset.copy).textContent)
+  button.textContent = "Copied"
+  setTimeout(() => { button.textContent = "Copy" }, 1500)
+})
 
 // Configure
 // A cell of the matrix is a prompt with a condition, i.e. the tools: here they are two separate choices
@@ -225,11 +309,11 @@ const promptTip = name => {
 }
 const cellTip = name => `${promptTip(cellOf(name).prompt)} ${help.condition[cellOf(name).condition]}`
 const checks = (parent, names, checked, tipOf) => parent.append(...names.map(name =>
-  h("label", { tip: tipOf(name) }, h("input", { type: "checkbox", value: name, checked: checked(name) }), " ", h("span", {}, name))))
+  h("label", { tip: tipOf(name) }, h("input", { type: "checkbox", value: name, checked: checked(name) }), name)))
 const selected = parent => [...parent.querySelectorAll("input:checked")].map(input => input.value)
-checks($("tasks"), taskIds, () => true, id => taskTip[id])
-checks($("prompts"), distinct("prompt"), name => defaults("prompt").has(name), promptTip)
-checks($("tools"), distinct("condition"), name => defaults("condition").has(name), name => help.condition[name])
+checks($("pickTasks"), taskIds, () => true, id => taskTip[id])
+checks($("pickPrompts"), distinct("prompt"), name => defaults("prompt").has(name), promptTip)
+checks($("pickTools"), distinct("condition"), name => defaults("condition").has(name), name => help.condition[name])
 $("k").value = data.defaults.k
 $("jobs").value = data.defaults.jobs
 const today = new Date()
@@ -237,57 +321,54 @@ $("directory").value = "runs/matrix-" + today.getFullYear() +
   String(today.getMonth() + 1).padStart(2, "0") + String(today.getDate()).padStart(2, "0")
 
 function configure() {
-  const tasks = selected($("tasks")), prompts = selected($("prompts")), tools = selected($("tools"))
+  const tasks = selected($("pickTasks")), prompts = selected($("pickPrompts")), tools = selected($("pickTools"))
   const cells = data.cells.filter(cell => prompts.includes(cell.prompt) && tools.includes(cell.condition)).map(cell => cell.name)
   const k = $("k").valueAsNumber
-  const valid = tasks.length && cells.length && [$("k"), $("jobs"), $("directory")].every(input => input.checkValidity())
-  $("copy").disabled = !valid
-  $("server").textContent = ""
-  $("estimate").replaceChildren()
-  if (!valid) {
-    $("command").textContent = "Choose at least one task, one prompt and one set of tools, a directory, and whole numbers from 1 up."
-    return
-  }
+  const problems = [
+    [!tasks.length, "Select at least one task."],
+    [!prompts.length, "Select at least one prompt."],
+    [!tools.length, "Select at least one set of tools (none counts as one)."],
+    [!$("k").checkValidity() || !$("jobs").checkValidity(), "Repetitions and parallel agents must be whole numbers from 1 up."],
+    [!$("directory").checkValidity(), "Write a directory."]
+  ].filter(([wrong]) => wrong).map(([, message]) => message)
+  $("invalid").textContent = problems.join(" ")
+  $("launch").hidden = $("estimate").hidden = problems.length > 0
+  if (problems.length) return
+
   const pairs = tasks.flatMap(task => cells.map(cell => ({ cell, cost: data.costs[task][cell] })))
   const known = pairs.filter(pair => pair.cost.runs), unknown = pairs.filter(pair => !pair.cost.runs)
   const total = field => known.reduce((sum, { cost }) => sum + cost[field] / cost.runs * k, 0)
   const most = cell => cellOf(cell).condition === "none" ? 1 : data.maxRoundTrips + 1
-  const runs = pairs.length * k
-  const estimate = known.length ? [`about ${number(total("requests"))} model requests, ` +
-    `${number(total("inputTokens"))} input and ${number(total("outputTokens"))} output tokens`] : []
-  const bound = unknown.length ? [`at most ${number(unknown.reduce((sum, pair) => sum + most(pair.cell) * k, 0))} ` +
-    `requests, without retries, for the ${number(unknown.length * k)} runs of the combinations with no data`] : []
-  $("estimate").append(
-    h("p", {}, h("strong", {}, `${number(runs)} runs`), ": " + [...estimate, ...bound].join(", plus ") + "."),
-    h("p", { className: "muted" }, `Mean model requests per run, from the runs in ${data.directory} with the same ` +
-      "model, task, tools and prompt pieces (their number in brackets). Each column is a cell, written as prompt-tools:"),
+  const about = field => known.length ? "\u2248\u2009" + compact(total(field)) : "unknown"
+  const tile = (label, value, tip) => h("div", {}, h("dt", {}, h("span", { tip }, label)), h("dd", {}, value))
+  $("tiles").replaceChildren(
+    tile("Runs", number(pairs.length * k), `${tasks.length} tasks \u00d7 ${cells.length} cells \u00d7 ${k} repetitions.`),
+    tile("Model requests", about("requests"), "What counts for the daily quota. Estimated from the mean of the runs already done with the same task, prompt and tools."),
+    tile("Input tokens", about("inputTokens"), "What the model reads. It grows with every round, because each request repeats the conversation so far."),
+    tile("Output tokens", about("outputTokens"), "What the model writes: programs, tool calls and answers."))
+  $("unknown").textContent = unknown.length ? `${number(unknown.length * k)} runs ${known.length ? "are not in the estimate, because their combination has" : "have"} ` +
+    `no past runs: at most ${number(unknown.reduce((sum, pair) => sum + most(pair.cell) * k, 0))} requests${known.length ? " more" : ""}, without retries.` : ""
+  $("estimateSource").textContent = `Mean of the runs in ${data.directory} with the same model, task, tools and prompt pieces, ` +
+    "and their number in brackets. Each column is a cell, written as prompt-tools."
+  $("estimateTable").replaceChildren(
     table([["Task"], ...cells.map(cell => [cell, cellTip(cell)])], tasks.map(task => [task, ...cells.map(cell => {
       const cost = data.costs[task][cell]
       return cost.runs ? `${number(cost.requests / cost.runs, 1)} (${cost.runs})` : `no data, at most ${most(cell)}`
     })])))
+  const needsServer = cells.some(cell => cellOf(cell).condition !== "none")
+  $("server").hidden = !needsServer
+  $("matrixStep").textContent = needsServer ? "2. Launch the matrix" : "Launch the matrix"
   const directory = "'" + $("directory").value.replaceAll("'", "'\"'\"'") + "'"
   $("command").textContent = `./mill exp.matrix ${directory} -k ${k} --jobs ${$("jobs").value} ` +
     `--tasks ${tasks.join(",")} --cells ${cells.join(",")}`
-  $("server").textContent = "Runs already in the directory are skipped." +
-    (cells.some(cell => cellOf(cell).condition !== "none") ? " Start the MCP server first: these cells use its tools." : "")
 }
-for (const id of ["tasks", "prompts", "tools", "k", "jobs", "directory"]) $(id).addEventListener("input", configure)
-$("copy").addEventListener("click", async () => {
-  await navigator.clipboard.writeText($("command").textContent)
-  $("copy").textContent = "Copied"
-  setTimeout(() => { $("copy").textContent = "Copy command" }, 1500)
-})
+for (const id of ["pickTasks", "pickPrompts", "pickTools", "k", "jobs", "directory"]) $(id).addEventListener("input", configure)
 configure()
 
 // What the model receives
 const promptOf = request => request.contents.flatMap(content => content.parts).map(part => part.text).join("\n")
 const toolsOf = request => (request.tools ?? []).flatMap(tool => tool.functionDeclarations ?? [])
-const toolText = tool => [tool.description, "", "Parameters:", ...Object.entries(tool.parameters.properties).map(
-  ([name, { type, description, ...rest }]) => {
-    const need = (tool.parameters.required ?? []).includes(name) ? "required" : "optional"
-    return `- ${name} (${type.toLowerCase()}, ${need}): ${description}` +
-      (Object.values(rest).some(value => [value].flat().length && Object.keys(value).length) ? " " + JSON.stringify(rest) : "")
-  })].join("\n")
+const pretty = value => JSON.stringify(value, null, 2)
 
 /** The lines of two texts, marked "removed" or "added" where they differ (longest common subsequence). */
 function diff(before, after) {
@@ -305,13 +386,20 @@ function diff(before, after) {
   return lines
 }
 const signs = { "": "  ", removed: "- ", added: "+ " }
-const diffView = (before, after) => h("pre", {}, diff(before, after).map(([kind, line]) =>
-  h("div", { className: kind }, signs[kind] + line)))
+/** The lines that differ, with three lines around them. */
+function diffView(before, after) {
+  const lines = diff(before, after)
+  const near = lines.map((_, i) => lines.slice(Math.max(0, i - 3), i + 4).some(([kind]) => kind))
+  return h("pre", {}, lines.flatMap(([kind, line], i) =>
+    near[i] ? [h("div", { className: kind }, signs[kind] + line)]
+      : i === 0 || near[i - 1] ? [h("div", { className: "muted" }, "\u2026")] : []))
+}
 
 function showRequest() {
   const requests = data.requests[$("task").value], other = $("other").value
   const cell = data.cells.find(({ prompt, condition }) => prompt === $("prompt").value && condition === $("condition").value).name
   const request = requests[cell], tools = toolsOf(request)
+  const toolsLink = h("p", {}, "Their descriptions and parameters are in ", h("a", { href: "#tools" }, "Tools"), ".")
   const parts = []
   if (other) {
     const before = requests[other], beforeTools = toolsOf(before)
@@ -324,16 +412,17 @@ function showRequest() {
     if (!names.length) parts.push(h("p", {}, "Neither cell gives any tool."))
     for (const name of names) {
       const [old, now] = [beforeTools, tools].map(list => list.find(tool => tool.name === name))
-      if (old && now && toolText(old) === toolText(now)) parts.push(h("p", {}, h("code", {}, name), ": the same in both."))
-      else parts.push(h("p", {}, h("code", {}, name), !old ? `: only in ${cell}.` : !now ? `: only in ${other}.` : ":"),
-        old && now ? diffView(toolText(old), toolText(now))
-          : h("pre", { className: old ? "removed" : "added" }, toolText(old ?? now)))
+      const changed = old && now && pretty(old) !== pretty(now)
+      parts.push(h("p", {}, h("code", { className: !old ? "added" : !now ? "removed" : "" }, name),
+        !old ? `: only in ${cell}.` : !now ? `: only in ${other}.` : changed ? ": declared differently." : ": the same in both."))
+      if (changed) parts.push(diffView(pretty(old), pretty(now)))
     }
+    if (names.length) parts.push(toolsLink)
   } else {
     parts.push(h("h3", {}, "Prompt"), h("pre", {}, promptOf(request)), h("h3", {}, "Tools"))
-    if (!tools.length) parts.push(h("p", {}, "No tools: the model answers in one request."))
-    for (const tool of tools) parts.push(h("p", {}, h("code", {}, tool.name)), h("pre", {}, toolText(tool)))
-    parts.push(h("details", {}, h("summary", {}, "Raw request to Gemini"), h("pre", {}, JSON.stringify(request, null, 2))))
+    if (tools.length) parts.push(h("ul", {}, tools.map(tool => h("li", {}, h("code", {}, tool.name)))), toolsLink)
+    else parts.push(h("p", {}, "No tools: the model answers in one request."))
+    parts.push(fold("Raw request to Gemini", pretty(request)))
   }
   $("request").replaceChildren(...parts)
 }
@@ -346,88 +435,182 @@ for (const id of ["task", "prompt", "condition", "other"]) $(id).addEventListene
 showRequest()
 
 // Completed runs
-const nameOf = run => run.file.split("/").at(-1).replace(/\.json$/, "")
+const nameOf = file => file.split("/").at(-1).replace(/\.json$/, "")
+const folderOf = file => file.includes("/") ? file.slice(0, file.lastIndexOf("/")) : data.directory.split("/").at(-1)
 const runs = data.runs.map(run => {
-  // The matrix names its records <cell>--<task>--rNN: other records have only the condition
-  const parts = nameOf(run).split("--"), evaluation = run.record.evaluation
-  return { ...run, cell: parts.length === 3 ? parts[0] : run.record.condition ?? "unknown",
+  // The matrix names its records <cell>--<task>--rNN, trials can have a prefix: other records have only the condition
+  const name = nameOf(run.files[0]), parts = name.split("--"), evaluation = run.record.evaluation, named = parts.length >= 3
+  return { ...run, folders: run.files.map(folderOf), cell: named ? parts.at(-3) : run.record.condition ?? "unknown",
+    label: named ? [...parts.slice(0, -3), parts.at(-1)].join(" ") : name,
     verdict: !evaluation ? "not judged" : evaluation.passed ? "passed" : "failed" }
 })
-const verdictClass = { passed: "good", failed: "bad", "not judged": "muted" }
+const verdictView = verdict => ({
+  passed: h("span", { className: "good" }, "\u2713 passed"),
+  failed: h("span", { className: "bad" }, "\u2717 failed"),
+  "not judged": h("span", { className: "muted" }, "\u2013 not judged")
+})[verdict]
+const PlotMarker = "<image/png image>"
+const textOf = call => (call.result ?? "No result in the log.").split("\n").filter(line => line !== PlotMarker).join("\n")
+const plotsOf = call => call.plots.map((plot, i) =>
+  h("img", { src: "data:image/png;base64," + plot, alt: `Plot ${i + 1} returned by ${call.name}` }))
 
-function callView(call, index, parameters) {
-  const { program, ...others } = call.arguments
-  if (parameters) others.parameters = JSON.stringify(parameters)
-  const missing = (call.result ?? "").split("\n").filter(line => line === "<image/png image>").length - call.plots.length
-  const text = (call.result ?? "No result in the log.").split("\n").filter(line => line !== "<image/png image>").join("\n")
-  return [
-    h("h3", {}, `${index + 1}. ${call.name}`, call.failed ? h("span", { className: "bad" }, " (error)") : null),
-    Object.entries(others).map(([name, value]) => h("p", {}, `${name}: ${value}`)),
-    program == null ? null : h("details", {}, h("summary", {}, "Program sent"), h("pre", { className: "scroll" }, program)),
-    text ? h("pre", { className: "scroll" }, text) : null,
-    call.plots.map((plot, i) => h("img", { src: "data:image/png;base64," + plot, alt: `Plot ${i + 1} returned by call ${index + 1}` })),
-    missing > 0 ? h("p", { className: "muted" }, "The call returned a plot, which only the debug log of the run keeps.") : null
-  ].flat()
+// Without pieces the prompt is one line and the starting program
+const bare = data.cells.find(cell => !cell.pieces.length).name
+const startingProgram = task => data.requests[task] && promptOf(data.requests[task][bare]).split("\n").slice(1).join("\n").trimEnd()
+
+function programView(program, before, beforeName) {
+  const full = fold("Full program", program)
+  if (before == null) return [full]
+  if (before.trimEnd() === program.trimEnd()) return [h("p", {}, `The same as ${beforeName}.`), full]
+  return [h("p", {}, `Changes from ${beforeName}:`), diffView(before.trimEnd(), program.trimEnd()), full]
 }
 
-function runView({ record, calls, verdict }) {
-  const { evaluation } = record
-  const parts = [
-    h("p", {}, "Outcome: ", h("span", { tip: help.outcome[record.outcome] }, record.outcome), `. ${requestCount(record.modelRequests)} (${record.retries} retries), ` +
-      `${number(record.inputTokens)} input and ${number(record.outputTokens)} output tokens, ` +
-      `${number(record.durationSeconds, 1)} s.`),
-    h("p", { className: "muted" }, `Started ${record.startedAt ?? "at an unknown time"}, commit ${record.commit ?? "not recorded"}` +
-      `${record.dirty ? " (dirty)" : ""}, pieces: ${(record.pieces ?? []).join(", ") || "none"}.`),
-    record.error ? h("p", { className: "bad" }, record.error) : null,
-    h("h3", {}, "Verdict of the oracle"),
-    h("p", { className: verdictClass[verdict] }, verdict + (evaluation?.reason ? `: ${evaluation.reason}` : ""))
-  ]
-  if (evaluation?.seeds?.length) {
-    const fields = Object.keys(evaluation.seeds[0])
-    const seedTip = field => {
-      const [key, sense] = limits[field] ?? []
-      const limit = evaluation.criterion?.[key]
-      return help.seed[field] + (limit == null ? "" : ` Limit: ${sense} ${number(limit, 3)}.`)
-    }
-    parts.push(table(fields.map(field => [field, seedTip(field)]), evaluation.seeds.map(seed => fields.map(field =>
-      typeof seed[field] === "number" ? number(seed[field], 3) : String(seed[field] ?? "never")))))
+function callView(call, index, parameters, before) {
+  const { program, ...others } = call.arguments
+  if (parameters) others.parameters = JSON.stringify(parameters)
+  const missing = (call.result ?? "").split("\n").filter(line => line === PlotMarker).length - call.plots.length
+  const text = textOf(call)
+  return h("div", { className: "call" },
+    h("h3", {}, `${index + 1}. ${call.name}`, call.failed ? h("span", { className: "bad" }, " \u2717 error") : null),
+    Object.entries(others).map(([name, value]) => h("p", {}, `${name}: ${value}`)),
+    program == null ? null : programView(program, before, index ? "the previous call" : "the starting program"),
+    text ? [h("p", {}, "Answer of the tool:"), h("pre", { className: "scroll" }, text)] : null,
+    plotsOf(call),
+    missing > 0 ? h("p", { className: "muted" }, "The tool answered with a plot, which only the debug log of the run keeps.") : null)
+}
+
+function seedsView({ seeds, criterion }) {
+  const fields = Object.keys(seeds[0])
+  const seedTip = field => {
+    const [key, sense] = limits[field] ?? []
+    const limit = criterion?.[key]
+    return help.seed[field] + (limit == null ? "" : ` Limit: ${sense} ${number(limit, 3)}.`)
   }
-  parts.push(h("h3", {}, "Tool calls"))
-  if (!calls) parts.push(h("p", {}, "No log of this run next to its record, so only the final program is known."),
-    record.finalProgram ? h("pre", { className: "scroll" }, record.finalProgram) : null)
-  else if (!calls.length) parts.push(h("p", {}, "None."))
+  return table(fields.map(field => [field, seedTip(field)]), seeds.map(seed => fields.map(field =>
+    field === "passed" ? verdictView(seed.passed ? "passed" : "failed")
+      : typeof seed[field] === "number" ? number(seed[field], 3) : String(seed[field] ?? "never"))))
+}
+
+function runView({ files, record, calls }) {
+  const { evaluation } = record, start = startingProgram(record.task)
+  const parts = [
+    h("p", {}, "Outcome: ", h("span", { tip: help.outcome[record.outcome] }, record.outcome), `. ${requestCount(record.modelRequests)} ` +
+      `(${record.retries} retries), ${number(record.inputTokens)} input and ${number(record.outputTokens)} output tokens.`),
+    h("p", { className: "muted" }, `Started ${record.startedAt ?? "at an unknown time"}, commit ${record.commit?.slice(0, 7) ?? "not recorded"}` +
+      `${record.dirty ? " (dirty)" : ""}, pieces: ${(record.pieces ?? []).join(", ") || "none"}. Record: ${files.join(", ")}.`),
+    record.error ? h("p", { className: "bad" }, record.error) : null,
+    evaluation?.reason ? h("p", { className: "bad" }, `Not simulated by the oracle: ${evaluation.reason}`) : null,
+    evaluation?.seeds?.length ? [h("h3", {}, "Measures of the oracle"), seedsView(evaluation)] : null,
+    h("h3", {}, "Final program"),
+    record.finalProgram ? programView(record.finalProgram, start, "the starting program") : h("p", {}, "None."),
+    h("h3", {}, "Tool calls")
+  ]
+  if (!calls) parts.push(h("p", {}, "Unknown: there is no log of this run next to its record."))
   else {
     const recorded = record.compileCalls + record.simulateCalls
     if (calls.length !== recorded) parts.push(h("p", { className: "bad" },
       `The log has ${calls.length} tool calls and the record ${recorded}: the log may hold more than one run.`))
+    if (!calls.length) parts.push(h("p", {}, "None."))
     // The log prints the scenario parameters as an empty text: the record has them, one entry per simulation
     const parameters = [...(record.simulateParameters ?? [])]
-    calls.forEach((call, i) => parts.push(...callView(call, i, call.name === "simulate_code" ? parameters.shift() : null)))
+    calls.forEach((call, i) => parts.push(callView(call, i, call.name === "simulate_code" ? parameters.shift() : null,
+      i ? calls[i - 1].arguments.program : start)))
   }
   parts.push(h("h3", {}, "Final answer"), record.answer ? h("pre", { className: "scroll" }, record.answer) : h("p", {}, "None."))
-  return parts.filter(part => part != null)
+  return parts.flat().filter(part => part != null)
+}
+
+const filters = { runTask: run => run.record.task, runCell: run => run.cell, runVerdict: run => run.verdict }
+const inFolder = () => runs.filter(run => $("runFolder").value === "all" || run.folders.includes($("runFolder").value))
+const passedOf = list => list.filter(run => run.verdict === "passed").length
+
+function showOverview(list) {
+  const cells = [...new Set(list.map(run => run.cell))].sort((a, b) =>
+    (data.cells.findIndex(cell => cell.name === a) + 1 || 99) - (data.cells.findIndex(cell => cell.name === b) + 1 || 99))
+  const tasks = [...new Set(list.map(run => run.record.task))].sort((a, b) => taskIds.indexOf(a) - taskIds.indexOf(b))
+  const cellView = (task, cell) => {
+    const here = list.filter(run => (task === "all" || run.record.task === task) && run.cell === cell)
+    if (!here.length) return ""
+    const chosen = $("runTask").value === task && $("runCell").value === cell
+    const button = h("button", { type: "button", ariaPressed: String(chosen),
+      tip: `${passedOf(here)} of ${here.length} runs passed. Click to ${chosen ? "show all the runs again" : "list only these runs"}.`,
+      onclick: () => {
+        $("runTask").value = chosen ? "all" : task
+        $("runCell").value = chosen ? "all" : cell
+        // The table is built again: the keyboard stays on the same cell
+        const buttons = () => [...$("overview").querySelectorAll("button")], at = buttons().indexOf(button)
+        showRuns()
+        buttons()[at].focus()
+      } }, `${passedOf(here)}/${here.length}`)
+    button.style.setProperty("--rate", passedOf(here) / here.length)
+    return button
+  }
+  $("overview").replaceChildren(table([["Task"], ...cells.map(cell => [cell, cellOf(cell) ? cellTip(cell) : help.condition[cell]])],
+    [...tasks, ...(tasks.length > 1 ? ["all"] : [])].map(task => [task, ...cells.map(cell => cellView(task, cell))])))
 }
 
 function showRuns() {
-  const keep = (id, value) => $(id).value === "all" || $(id).value === value
-  const shown = runs.filter(run => keep("runTask", run.record.task) && keep("runCell", run.cell) && keep("runVerdict", run.verdict))
-  $("runCount").textContent = `${shown.length} of ${runs.length} runs in ${data.directory}, ` +
-    `${shown.filter(run => run.verdict === "passed").length} passed.`
+  const list = inFolder()
+  const shown = list.filter(run => Object.entries(filters).every(([id, field]) => [field(run), "all"].includes($(id).value)))
+  hideTip()
+  showOverview(list)
+  $("clear").disabled = Object.keys(filters).every(id => $(id).value === "all")
+  $("runCount").textContent = `${shown.length} of ${list.length} runs, ${passedOf(shown)} passed. Open one to see what the model did.`
   $("runs").replaceChildren(...shown.map(run => {
-    const details = h("details", {}, h("summary", {}, run.file.replace(/\.json$/, "") + " ",
-      h("span", { className: verdictClass[run.verdict] }, run.verdict),
-      h("span", { className: "muted" }, `, ${requestCount(run.record.modelRequests)}`)))
+    const { task, modelRequests, durationSeconds } = run.record
+    const details = h("details", {}, h("summary", {}, verdictView(run.verdict), h("span", {}, task), h("span", {}, run.cell),
+      h("span", { className: "muted" }, run.label), h("span", {}, `${number(modelRequests)} request${modelRequests === 1 ? "" : "s"}`),
+      h("span", { className: "muted" }, `${number(durationSeconds, 1)} s`)))
     // Built when opened: the plots of a whole matrix are too many to decode at once
     details.addEventListener("toggle", () => details.append(...runView(run)), { once: true })
     return details
   }))
 }
-const values = field => ["all", ...new Set(runs.map(field))]
-options($("runTask"), values(run => run.record.task))
-options($("runCell"), values(run => run.cell))
-options($("runVerdict"), values(run => run.verdict))
-for (const id of ["runTask", "runCell", "runVerdict"]) $(id).addEventListener("input", showRuns)
-showRuns()
+function clearFilters() {
+  for (const id in filters) options($(id), ["all", ...new Set(inFolder().map(filters[id]))])
+  showRuns()
+}
+if (runs.length) {
+  const latest = runs.reduce((a, b) => (b.record.startedAt ?? "") > (a.record.startedAt ?? "") ? b : a)
+  options($("runFolder"), ["all", ...[...new Set(runs.flatMap(run => run.folders))].sort()])
+  $("runFolder").value = latest.folders[0]
+  $("runFolder").addEventListener("input", clearFilters)
+  $("clear").addEventListener("click", clearFilters)
+  for (const id in filters) $(id).addEventListener("input", showRuns)
+  clearFilters()
+} else $("completed-runs").replaceChildren(h("p", { className: "card" }, `No runs in ${data.directory}. To browse others, give their directory: `,
+  h("code", {}, "./mill exp.preview <directory>"), "."))
+
+// Tools: the declarations the model receives, with the answers they gave in the completed runs
+const conditions = distinct("condition")
+const setTools = Object.fromEntries(conditions.map(condition => [condition, new Set(data.tasks.flatMap(({ id }) =>
+  data.cells.filter(cell => cell.condition === condition).flatMap(cell => toolsOf(data.requests[id][cell.name]).map(pretty))))]))
+const declarations = [...new Set(conditions.flatMap(condition => [...setTools[condition]]))]
+
+function toolView(declaration) {
+  const { name, description, parameters } = JSON.parse(declaration)
+  const uses = runs.flatMap(run => (run.calls ?? []).filter(call => call.name === name && call.result != null).map(call => ({ run, call })))
+  const failed = uses.filter(({ call }) => call.failed)
+  const example = (title, use) => use ? [h("h3", {}, title), textOf(use.call) ? h("pre", { className: "scroll" }, textOf(use.call)) : null,
+    plotsOf(use.call), h("p", { className: "muted" }, `From ${use.run.files[0].replace(/\.json$/, "")}.`)] : []
+  return h("div", { className: "card" },
+    h("h2", {}, h("code", {}, name)),
+    h("p", { className: "muted" }, `Given by ${conditions.filter(condition => setTools[condition].has(declaration)).join(" and ")}.` +
+      (uses.length ? ` Called ${number(uses.length)} times in the logs of the completed runs, ${number(failed.length)} with an error.` : "")),
+    h("h3", {}, "Description for the model"), h("pre", {}, description),
+    h("h3", {}, "Parameters"),
+    table([["Name"], ["Type"], ["Required"], ["Description for the model"]], Object.entries(parameters.properties).map(([parameter, value]) =>
+      [h("code", {}, parameter), value.type.toLowerCase(), (parameters.required ?? []).includes(parameter) ? "yes" : "no", value.description]), "text"),
+    // A simulation without its plot would be a poor example
+    example("An answer when it works", uses.find(({ call }) => !call.failed && (call.plots.length || !call.result.includes(PlotMarker)))),
+    example("An answer when it fails", failed[0]),
+    fold("Raw declaration", declaration))
+}
+$("tools").replaceChildren(
+  h("div", { className: "card" }, h("h2", {}, "Which tools each choice gives"),
+    table([["Choice"], ...declarations.map(declaration => [JSON.parse(declaration).name]), ["What it changes"]], conditions.map(condition =>
+      [condition, ...declarations.map(declaration => setTools[condition].has(declaration) ? "\u2713 yes" : "\u2013"), help.condition[condition]]), "text")),
+  ...declarations.map(toolView))
 </script>
 </body>
 </html>
