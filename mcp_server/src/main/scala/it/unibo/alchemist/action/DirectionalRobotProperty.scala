@@ -21,51 +21,38 @@ class DirectionalRobotProperty[T](
 
   private val TwoWheels = 2.0
 
-  private var leftWheelVelocity: Double = ZeroVelocity
+  private var wheels = (left = ZeroVelocity, right = ZeroVelocity)
 
-  private var rightWheelVelocity: Double = ZeroVelocity
-
-  private var orientationX: Double = math.cos(initialAngle)
-
-  private var orientationY: Double = math.sin(initialAngle)
+  private var heading = direction(initialAngle)
 
   override def getNode: Node[T] = node
 
   override def cloneOnNewNode(node: Node[T]): Capability[T] =
     new DirectionalRobotProperty[T](node, getAngle, wheelBase)
 
-  def orientation: (Double, Double) = (orientationX, orientationY)
+  def orientation: (Double, Double) = heading
 
-  def getAngle: Double = math.atan2(orientationY, orientationX)
+  def getAngle: Double = math.atan2(heading._2, heading._1)
 
-  private def normalizeOrientation(): Unit = {
-    val magnitude = math.sqrt(orientationX * orientationX + orientationY * orientationY)
-    if (magnitude > 0) {
-      orientationX = orientationX / magnitude
-      orientationY = orientationY / magnitude
-    }
+  private def direction(angle: Double): (Double, Double) = (math.cos(angle), math.sin(angle))
+
+  private def normalized(vector: (Double, Double)): (Double, Double) = {
+    val (x, y)    = vector
+    val magnitude = math.sqrt(x * x + y * y)
+    if (magnitude > 0) (x / magnitude, y / magnitude) else vector
   }
 
-  def spinBy(angle: Double): Unit = {
-    val currentAngle = getAngle
-    val newAngle     = currentAngle + angle
-    orientationX = math.cos(newAngle)
-    orientationY = math.sin(newAngle)
-    normalizeOrientation()
-  }
+  def spinBy(angle: Double): Unit = heading = normalized(direction(getAngle + angle))
 
-  def setWheelVelocities(left: Double, right: Double): Unit = {
-    leftWheelVelocity = left
-    rightWheelVelocity = right
-  }
+  def setWheelVelocities(left: Double, right: Double): Unit = wheels = (left = left, right = right)
 
-  def getLeftWheelVelocity: Double = leftWheelVelocity
+  def getLeftWheelVelocity: Double = wheels.left
 
-  def getRightWheelVelocity: Double = rightWheelVelocity
+  def getRightWheelVelocity: Double = wheels.right
 
-  def getLinearVelocity: Double = (leftWheelVelocity + rightWheelVelocity) / TwoWheels
+  def getLinearVelocity: Double = (wheels.left + wheels.right) / TwoWheels
 
-  def getAngularVelocity: Double = (rightWheelVelocity - leftWheelVelocity) / wheelBase
+  def getAngularVelocity: Double = (wheels.right - wheels.left) / wheelBase
 
   def updateOrientation(deltaTime: Double): Unit = {
     val angularVelocity = getAngularVelocity
@@ -74,9 +61,7 @@ class DirectionalRobotProperty[T](
 
   def predictOrientation(deltaTime: Double): (Double, Double) = {
     val angularVelocity = getAngularVelocity
-    val currentAngle    = getAngle
-    val newAngle        = currentAngle + angularVelocity * deltaTime
-    (math.cos(newAngle), math.sin(newAngle))
+    direction(getAngle + angularVelocity * deltaTime)
   }
 
 }

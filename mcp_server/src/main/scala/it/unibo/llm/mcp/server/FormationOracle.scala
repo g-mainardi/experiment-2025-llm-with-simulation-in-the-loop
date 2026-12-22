@@ -186,6 +186,10 @@ object FormationOracle {
       farSq(from, to, cos, sin, i + 1, math.max(worst, best))
     }
 
+  // Convergence starts just after the last sample outside tolerance, or at the first sample if all are within it.
+  private def firstStable[A](timeline: IndexedSeq[A])(withinTolerance: A => Boolean): Option[A] =
+    timeline.lift(timeline.lastIndexWhere(sample => !withinTolerance(sample)) + 1)
+
   def slotShape(trace: TimeStampedNodesPositions, shape: String, spacing: Double, collisionArea: Double): Slots = {
     val ordered     = trace.toIndexedSeq.sortBy(_._1)
     val variants    = slots(shape, spacing, ordered.head._2.size - 1)
@@ -195,7 +199,7 @@ object FormationOracle {
     val worst       = steady.map(_._2).max
     val minDistance = steady.map(s => minimumDistance(s._3)).min
     val tolerance   = HausdorffTolerance * spacing
-    val convergence = timeline.indices.find(k => timeline.drop(k).forall(_._2 <= tolerance)).map(timeline(_)._1)
+    val convergence = firstStable(timeline)(_._2 <= tolerance).map(_._1)
     Slots(end, worst, minDistance, convergence, worst <= tolerance && minDistance >= DistanceTolerance * collisionArea)
   }
 
@@ -227,7 +231,7 @@ object FormationOracle {
     val angularGap  = steady.map(_.angularGap).max
     val minDistance = steady.map(_.minDistance).min
     val tolerance   = RmseTolerance * radius
-    val convergence = timeline.indices.find(k => timeline.drop(k).forall(_._2.rmse <= tolerance)).map(timeline(_)._1)
+    val convergence = firstStable(timeline)(_._2.rmse <= tolerance).map(_._1)
     val passed      =
       rmse <= tolerance && angularGap <= AngularTolerance && minDistance >= DistanceTolerance * collisionArea
     Circle(end, timeline.last._2.meanRadius, rmse, angularGap, minDistance, convergence, passed)

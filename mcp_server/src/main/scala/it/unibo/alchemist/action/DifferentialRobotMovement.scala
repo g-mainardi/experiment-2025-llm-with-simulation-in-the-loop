@@ -35,14 +35,12 @@ class DifferentialRobotMovement[T, P <: Position[P]](
 
   override def getNextPosition: P = {
     val robotProperty = node.asProperty[DirectionalRobotProperty[T]](classOf[DirectionalRobotProperty[T]])
-    val direction     = node.get(moleculeToObserve).getOrNull.asInstanceOf[Actuation]
+    val direction     = Option(node.get(moleculeToObserve).getOrNull.asInstanceOf[Actuation]).getOrElse(Stop)
     val delta         = environment.getSimulation.getTime.getCurrent.minus(previousTime).toDouble
     val result        = direction match {
-      case NoOp               => stopRobot(robotProperty)
-      case Stop               => stopRobot(robotProperty)
+      case NoOp | Stop        => stopRobot(robotProperty)
       case Forward((dx, dy))  => handleForwardMovement(robotProperty, dx, dy, delta)
       case Rotation((rx, ry)) => handleRotation(robotProperty, rx, ry, delta)
-      case null               => stopRobot(robotProperty) // no actuation yet
     }
     previousTime = environment.getSimulation.getTime.getCurrent
     result
@@ -75,15 +73,8 @@ class DifferentialRobotMovement[T, P <: Position[P]](
     val targetAngle     = math.atan2(rx, ry)
     val currentAngle    = robotProperty.getAngle
     val angleDifference = computeAngleDifference(targetAngle, currentAngle)
-    if (math.abs(angleDifference) > AlignmentTolerance) {
-      val rotationSpeed = speed * rotationSpeedFactor
-      val turnDirection = math.signum(angleDifference)
-      setDifferentialRotation(robotProperty, rotationSpeed, turnDirection)
-      robotProperty.updateOrientation(delta)
-    } else {
-      robotProperty.setWheelVelocities(ZeroVelocity, ZeroVelocity)
-    }
-    getCurrentPosition
+    if (math.abs(angleDifference) > AlignmentTolerance) rotateInPlace(robotProperty, angleDifference, delta)
+    else stopRobot(robotProperty)
   }
 
   private def moveForwardAligned(

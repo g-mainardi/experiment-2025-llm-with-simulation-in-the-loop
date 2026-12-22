@@ -67,7 +67,8 @@ object RunRecord {
     task.target match {
       case Target.Circle(radius) => target.put("shape", "circle").put("radius", radius)
     }
-    pieces.foreach(record.putArray("pieces").add)
+    val pieceNodes = record.putArray("pieces")
+    pieces.foreach(pieceNodes.add)
     record.put("condition", condition)
     record.put("startedAt", startedAt.toString)
     val (commit, dirty) = codeVersion().unzip

@@ -15,6 +15,7 @@ import reactor.core.publisher.Mono
 import scala.concurrent.duration.Duration
 import scala.io.Source
 import scala.jdk.CollectionConverters._
+import scala.util.Using
 import scala.util.control.Exception.catching
 import scala.util.control.NonFatal
 
@@ -37,9 +38,12 @@ class ScafiMcpServer {
     .logging()
     .build()
 
-  private val compilationSchema = Source.fromResource("schemas/compilation_schema.json").mkString
+  private def schema(name: String): String =
+    Using.resource(Source.fromResource(s"schemas/${name}_schema.json"))(_.mkString)
 
-  private val simulationSchema = Source.fromResource("schemas/simulation_schema.json").mkString
+  private val compilationSchema = schema("compilation")
+
+  private val simulationSchema = schema("simulation")
 
   private val compilationTool = McpServerFeatures.AsyncToolSpecification
     .builder()

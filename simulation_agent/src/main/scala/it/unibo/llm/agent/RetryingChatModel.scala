@@ -11,6 +11,7 @@ import dev.langchain4j.model.chat.request.ChatRequest
 import dev.langchain4j.model.chat.request.ChatRequestParameters
 import dev.langchain4j.model.chat.response.ChatResponse
 
+import scala.annotation.tailrec
 import scala.jdk.CollectionConverters._
 import scala.util.Try
 
@@ -42,22 +43,27 @@ class RetryingChatModel(model: ChatModel, maxRetries: Int = 5, maxTimeoutRetries
 
   override def provider(): ModelProvider = model.provider()
 
+  @tailrec
   private def send(request: ChatRequest, retry: Int): ChatResponse = {
     // Without it the terminal stays silent while the model thinks, which looks like a hang
     logger.info("Waiting for {}...", request.modelName())
     spent = spent.copy(requests = spent.requests + 1)
-    try {
-      val response = model.chat(request)
-      Option(response.tokenUsage()).foreach { usage =>
-        spent = spent.copy(
-          inputTokens = spent.inputTokens + Option(usage.inputTokenCount()).fold(0)(_.toInt),
-          outputTokens = spent.outputTokens + Option(usage.outputTokenCount()).fold(0)(_.toInt)
-        )
+    val attempt =
+      try Right(model.chat(request))
+      catch {
+        case e: RetriableException if retry < retryLimit(e) && !dailyQuotaExceeded(e) => Left(e)
       }
-      response
-    } catch {
-      case e: RetriableException if retry < retryLimit(e) && !dailyQuotaExceeded(e) =>
-        val delay  = retryDelay(e).getOrElse(math.min(5 << retry, 60))
+    attempt match {
+      case Right(response) =>
+        Option(response.tokenUsage()).foreach { usage =>
+          spent = spent.copy(
+            inputTokens = spent.inputTokens + Option(usage.inputTokenCount()).fold(0)(_.toInt),
+            outputTokens = spent.outputTokens + Option(usage.outputTokenCount()).fold(0)(_.toInt)
+          )
+        }
+        response
+      case Left(e) =>
+        val delay  = retryDelay(e).getOrElse(RetryingChatModel.backoffSeconds(retry))
         val status = geminiError(e).map(_.path("status").asText()).getOrElse(e.getClass.getSimpleName)
         logger.warn("Model call failed with {}, retrying in {}s ({}/{})", status, delay, retry + 1, retryLimit(e))
         Thread.sleep(delay * 1000L)
@@ -95,6 +101,8 @@ object RetryingChatModel {
   final case class Cost(requests: Int = 0, retries: Int = 0, inputTokens: Long = 0, outputTokens: Long = 0)
 
   private val json = new ObjectMapper()
+
+  private[agent] def backoffSeconds(retry: Int): Int = math.min(5 << math.min(retry, 4), 60)
 
   // The exception message is Gemini's error body: {"error": {"code", "message", "status", "details": [...]}}
   def geminiError(e: Exception): Option[JsonNode] =

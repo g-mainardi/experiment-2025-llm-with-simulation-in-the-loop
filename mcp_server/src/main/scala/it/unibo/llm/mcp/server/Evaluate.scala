@@ -11,9 +11,11 @@ import java.util.concurrent.Callable
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
+import scala.annotation.tailrec
 import scala.jdk.StreamConverters._
 import scala.sys.process._
 import scala.util.Try
+import scala.util.Using
 import scala.util.control.NonFatal
 
 /** Judges the final program of each agent run record with `FormationOracle` and writes the result in the record as
@@ -43,25 +45,40 @@ object Evaluate {
 
   private val defaultRadius = utils.ScafiTestUtils.variables("radius").getDefault.toString.toDouble
 
-  private type Run = Future[Either[List[String], ObjectNode]]
+  private[server] type Run = Future[Either[List[String], ObjectNode]]
 
-  /** All an evaluation depends on: records with the same key get the same evaluation. `size` is the radius of a circle,
-    * the spacing of a slot shape.
-    */
-  final private case class Key(program: Option[String], shape: String, size: Double)
+  private enum Target {
 
-  def main(args: Array[String]): Unit = {
+    case Circle(radius: Double)
+
+    case Slots(shape: String, spacing: Double)
+
+    case Unsupported(shape: String, size: Double)
+
+  }
+
+  /** All an evaluation depends on: records with the same key get the same evaluation. */
+  final private case class Key(program: Option[String], target: Target)
+
+  private[server] def parseArgs(args: Array[String]): Option[(Path, Boolean, Option[Int])] = {
     val (flags, positional) = args.toList.partition(_.startsWith("--"))
     val force               = flags.contains("--force")
-    val threads             = flags.collectFirst { case s"--threads=$n" => n.toIntOption.filter(_ > 0) }
-    val valid               = flags.forall(f => f == "--force" || f.startsWith("--threads=")) && !threads.contains(None)
-    val dir                 = positional match {
-      case List(dir) if valid && Files.isDirectory(Path.of(dir)) => Path.of(dir)
-      case _                                                     =>
-        System.err.println("Usage: Evaluate <absolute path of the runs dir> [--force] [--threads=n]")
-        sys.exit(2)
+    val threadArgs          = flags.collect { case s"--threads=$n" => n.toIntOption.filter(_ > 0) }
+    val valid               =
+      flags.forall(f => f == "--force" || f.startsWith("--threads=")) && threadArgs.forall(_.isDefined)
+    positional match {
+      case List(dir) if valid && Files.isDirectory(Path.of(dir)) =>
+        Some((Path.of(dir), force, threadArgs.headOption.flatten))
+      case _ => None
     }
-    val files           = Files.list(dir).toScala(List).filter(_.toString.endsWith(".json")).sorted
+  }
+
+  def main(args: Array[String]): Unit = {
+    val (dir, force, threads) = parseArgs(args).getOrElse {
+      System.err.println("Usage: Evaluate <absolute path of the runs dir> [--force] [--threads=n]")
+      sys.exit(2)
+    }
+    val files           = Using.resource(Files.list(dir))(_.toScala(List)).filter(_.toString.endsWith(".json")).sorted
     val records         = files.map(file => file -> json.readTree(file.toFile).asInstanceOf[ObjectNode])
     val (done, pending) = records.partition { case (_, record) => record.has("evaluation") && !force }
     done.foreach { case (file, _) => println(s"${file.getFileName}: already evaluated") }
@@ -72,14 +89,14 @@ object Evaluate {
       val evaluation = record.get("evaluation")
       val key        = keyOf(record, file, quiet = true)
       val current    = header(key)
-      val reusable   = evaluation.get("reason").isNull &&
+      val reusable   = Option(evaluation.get("reason")).exists(_.isNull) &&
         List("radius", "spacing", "criterion").forall(field => evaluation.get(field) == current.get(field))
       Option.when(reusable)(key -> (file, evaluation))
     }.toMap
 
     val start = System.nanoTime()
     val pool  =
-      Executors.newFixedThreadPool(threads.flatten.getOrElse((Runtime.getRuntime.availableProcessors / 2).max(1)))
+      Executors.newFixedThreadPool(threads.getOrElse((Runtime.getRuntime.availableProcessors / 2).max(1)))
     try {
       // Every distinct program is submitted at once, so the pool stays busy while the records are written in order
       val keyed = pending.map { case (file, record) => (file, record, keyOf(record, file, quiet = false)) }
@@ -105,15 +122,20 @@ object Evaluate {
   }
 
   private def keyOf(record: JsonNode, file: Path, quiet: Boolean): Key = {
-    val target  = Option(record.get("target")).filterNot(_.isNull)
     val program = Option(record.get("finalProgram")).filterNot(_.isNull).map(_.asString())
-    target.fold {
-      if (!quiet) println(s"${file.getFileName}: no target in the record, using the scenario radius $defaultRadius")
-      Key(program, "circle", defaultRadius)
-    } { t =>
-      val shape = t.get("shape").asString()
-      Key(program, shape, t.path(if (shape == "circle") "radius" else "spacing").asDouble(0))
+    val target  = Option(record.get("target")).filterNot(_.isNull) match {
+      case None =>
+        if (!quiet) println(s"${file.getFileName}: no target in the record, using the scenario radius $defaultRadius")
+        Target.Circle(defaultRadius)
+      case Some(t) =>
+        t.get("shape").asString() match {
+          case "circle"                                            => Target.Circle(t.path("radius").asDouble(0))
+          case shape if FormationOracle.SlotShapes.contains(shape) =>
+            Target.Slots(shape, t.path("spacing").asDouble(0))
+          case shape => Target.Unsupported(shape, t.path("spacing").asDouble(0))
+        }
     }
+    Key(program, target)
   }
 
   /** The fields that don't depend on the simulations, with a negative verdict and no seeds yet. */
@@ -121,15 +143,21 @@ object Evaluate {
     val evaluation = json.createObjectNode()
     evaluation.put("passed", false)
     evaluation.putNull("reason")
-    val slots = FormationOracle.SlotShapes.contains(key.shape)
-    evaluation.put(if (slots) "spacing" else "radius", key.size)
+    val (sizeField, size) = key.target match {
+      case Target.Slots(_, spacing)    => ("spacing", spacing)
+      case Target.Circle(radius)       => ("radius", radius)
+      case Target.Unsupported(_, size) => ("radius", size)
+    }
+    evaluation.put(sizeField, size)
     evaluation.put("commit", commit.orNull)
     evaluation.put("dirty", dirty.map(Boolean.box).orNull)
     val criterion = evaluation.putObject("criterion")
-    if (slots) criterion.put("maxHausdorff", FormationOracle.HausdorffTolerance * key.size)
-    else {
-      criterion.put("maxRmse", FormationOracle.RmseTolerance * key.size)
-      criterion.put("maxAngularGap", FormationOracle.AngularTolerance)
+    key.target match {
+      case Target.Slots(_, spacing) =>
+        criterion.put("maxHausdorff", FormationOracle.HausdorffTolerance * spacing)
+      case Target.Circle(_) | Target.Unsupported(_, _) =>
+        criterion.put("maxRmse", FormationOracle.RmseTolerance * size)
+        criterion.put("maxAngularGap", FormationOracle.AngularTolerance)
     }
     criterion.put("minDistance", FormationOracle.DistanceTolerance * FormationOracle.collisionArea)
     // Distinguishes steady-state minDistance evaluations from earlier ones that measured it over the whole run
@@ -156,14 +184,15 @@ object Evaluate {
       }
       () => collect(evaluation, runs)
     }
-    val supported              = key.shape == "circle" || FormationOracle.SlotShapes.contains(key.shape)
-    val result: () => JsonNode = key.program match {
-      case _ if !supported                        => () => evaluation.put("reason", s"unsupported target shape ${key.shape}")
-      case None                                   => () => evaluation.put("reason", "no final program")
-      case Some(program) if key.shape == "circle" =>
-        seeds(seed => FormationOracle.evaluate(program, key.size, seed).map(circleMetrics(seed, _)))
-      case Some(program) =>
-        seeds(seed => FormationOracle.evaluateSlots(program, key.shape, key.size, seed).map(slotMetrics(seed, _)))
+    val result: () => JsonNode = (key.target, key.program) match {
+      case (Target.Unsupported(shape, _), _) =>
+        () => evaluation.put("reason", s"unsupported target shape $shape")
+      case (_, None) =>
+        () => evaluation.put("reason", "no final program")
+      case (Target.Circle(radius), Some(program)) =>
+        seeds(seed => FormationOracle.evaluate(program, radius, seed).map(circleMetrics(seed, _)))
+      case (Target.Slots(shape, spacing), Some(program)) =>
+        seeds(seed => FormationOracle.evaluateSlots(program, shape, spacing, seed).map(slotMetrics(seed, _)))
     }
     lazy val once = result()
     () => once
@@ -172,17 +201,22 @@ object Evaluate {
   /** The seeds in order, as if run one after the other. A compilation or simulation error is the same on every seed:
     * the first one is the reason, the seeds before it keep their metrics and the ones after it are dropped.
     */
-  private def collect(evaluation: ObjectNode, runs: List[(Int, Run)]): JsonNode = {
-    val seeds  = evaluation.withArray("seeds")
-    val reason = runs.iterator.map { case (seed, run) =>
-      run.get().map(seeds.add).left.map(e => s"seed $seed: ${e.mkString("\n")}")
-    }.collectFirst { case Left(error) => error }
-    reason match {
-      case Some(text) =>
-        runs.foreach(_._2.cancel(false))
-        evaluation.put("reason", text)
-      case None => evaluation.put("passed", seeds.valueStream().toScala(List).forall(_.get("passed").asBoolean()))
+  private[server] def collect(evaluation: ObjectNode, runs: List[(Int, Run)]): JsonNode = {
+    val seeds = evaluation.withArray("seeds")
+    @tailrec
+    def step(remaining: List[(Int, Run)], allPassed: Boolean): JsonNode = remaining match {
+      case Nil                 => evaluation.put("passed", allPassed)
+      case (seed, run) :: rest =>
+        run.get() match {
+          case Right(metrics) =>
+            seeds.add(metrics)
+            step(rest, allPassed && metrics.get("passed").asBoolean())
+          case Left(errors) =>
+            rest.foreach(_._2.cancel(false))
+            evaluation.put("reason", s"seed $seed: ${errors.mkString("\n")}")
+        }
     }
+    step(runs, allPassed = true)
   }
 
   private def circleMetrics(seed: Int, circle: FormationOracle.Circle): ObjectNode = {

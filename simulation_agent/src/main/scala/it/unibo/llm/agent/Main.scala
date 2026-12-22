@@ -11,6 +11,16 @@ object Main {
 
   private val DefaultMaxRoundTrips = 20
 
+  private enum Outcome(val label: String, val answer: Option[String], val error: Option[String]) {
+
+    case Answered(text: String) extends Outcome("answered", Some(text), None)
+
+    case Limit extends Outcome("limit", None, None)
+
+    case Failed(message: String) extends Outcome("error", None, Option(message))
+
+  }
+
   private val Usage =
     s"""Usage: simulation_agent.run <model> <task id> [--option=value ...]
        |  --pieces=a,b,...       prompt pieces, comma separated; `${Tasks.Goal}` is the task's goal (default: none)
@@ -85,23 +95,23 @@ object Main {
           .build()
       }
     // Ollama goes through RetryingChatModel too, which counts requests and tokens for the run record
-    val model                      = new RetryingChatModel(chatModel)
-    val task                       = new AgentTask(model, agentTask.fullPrompt(pieces, condition), condition, maxRoundTrips)
-    val startedAt                  = OffsetDateTime.now()
-    val (outcome, answer, failure) =
+    val model     = new RetryingChatModel(chatModel)
+    val task      = new AgentTask(model, agentTask.fullPrompt(pieces, condition), condition, maxRoundTrips)
+    val startedAt = OffsetDateTime.now()
+    val outcome   =
       try {
         val answer = task.execute()
         logger.info("Agent result: {}", answer)
-        ("answered", Some(answer), None)
+        Outcome.Answered(answer)
       } catch {
         case e: Exception if AgentTask.exceededRoundTrips(e) =>
           logger.warn("Agent stopped: no final answer after {} tool calling round trips", maxRoundTrips)
-          ("limit", None, None)
+          Outcome.Limit
         case e: Exception =>
           val message = RetryingChatModel.geminiError(e).map(_.path("message").asText()).getOrElse(e.getMessage)
           logger.error("Agent failed: {}", message)
           logger.debug("Agent failure", e)
-          ("error", None, Some(message))
+          Outcome.Failed(message)
       }
     val record = RunRecord.write(
       modelName,
@@ -111,15 +121,18 @@ object Main {
       pieces,
       condition,
       startedAt,
-      outcome,
-      failure,
-      answer,
+      outcome.label,
+      outcome.error,
+      outcome.answer,
       task.calls,
       model.cost,
       options.get("record").map(java.nio.file.Path.of(_))
     )
     logger.info("Run record: {} ({} model requests)", record, model.cost.requests)
-    if (outcome == "error") sys.exit(1)
+    outcome match {
+      case Outcome.Failed(_)                   => sys.exit(1)
+      case Outcome.Answered(_) | Outcome.Limit => ()
+    }
   }
 
 }
